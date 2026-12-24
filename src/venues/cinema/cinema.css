@@ -1,0 +1,586 @@
+.cinemaCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  transition: filter 0.5s ease-out;
+  outline-offset: -4px;
+}
+.cinemaCanvas:active {
+  cursor: grabbing;
+}
+.preview .cinemaCanvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.preview .tourTag {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  z-index: 1;
+  bottom: 14px;
+  right: 16px;
+  line-height: 1.3;
+  font-size: 0.813rem;
+  padding: 4px 11px;
+  border-radius: 20px;
+  border: 1px solid #ccacff5c;
+  background: #201631cd;
+  backdrop-filter: blur(8px);
+  color: #e4d3ff;
+}
+.preview:hover .tourTag {
+  background: #6f3aba;
+  color: white;
+}
+.cinemaCanvas.lightsOut {
+  filter: brightness(0.77) contrast(1.31) saturate(1.07);
+}
+.seating .chair.large.available {
+  background: linear-gradient(#b57961, #8a5646);
+  box-shadow: inset 0 -1px #db9874;
+}
+.seating .chair.large.available:before {
+  background: linear-gradient(#e7aa83, #b3735d 44%, #9f6154);
+  box-shadow:
+    0 1px 0 #522f28,
+    inset 0 1px #ffcca0,
+    inset 0 4px 0 #eeb48b44;
+}
+.seating .chair.large.available i:after,
+.seating .chair.large.available i:before {
+  background: #cf9471;
+  box-shadow: 0 1px #592b22;
+}
+.tour.cinemaMap,
+.theatreFrame {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse at 50% 30%,
+    #38223d,
+    #100e1a 60%,
+    #07060b
+  );
+}
+.mapControls,
+.mapControls > span,
+.cameraTools,
+.viewportFooter,
+.lookHint,
+.tourHeader,
+.windowButtons,
+.tierChoices,
+.consoleBottom,
+.indexPick,
+.indexPick label,
+.compare {
+  display: flex;
+  align-items: center;
+}
+.mapControls,
+.viewportFooter {
+  position: absolute;
+  inset: auto 16px 15px;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.mapControls > span,
+.lookHint {
+  gap: 7px;
+  font-size: 0.875rem;
+  color: #f1e9ff;
+  background: #0c0914ba;
+  backdrop-filter: blur(10px);
+  border: 1px solid #ffffff16;
+  border-radius: 9px;
+  padding: 9px 12px;
+  line-height: 1.3;
+}
+.mapControls button,
+.recline {
+  border: 1px solid #c9a2ff91;
+  padding: 9px 15px;
+  border-radius: 10px;
+  color: white;
+  background: #532e80be;
+  backdrop-filter: blur(16px);
+  pointer-events: auto;
+  font-size: 0.895rem;
+  gap: 8px;
+}
+.cameraTools {
+  position: absolute;
+  right: 17px;
+  top: 16px;
+  gap: 4px;
+  background: #0b0913aa;
+  border: 1px solid #ffffff26;
+  border-radius: 12px;
+  padding: 3px;
+  backdrop-filter: blur(14px);
+}
+.cameraTools button,
+.windowButtons button {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+}
+.cameraTools button:hover,
+.windowButtons button:hover {
+  background: #ffffff1e;
+}
+.mapControls button:hover,
+.recline:hover {
+  background: #8150d6;
+}
+.cameraTools svg,
+.windowButtons svg {
+  width: 18px;
+  height: 18px;
+}
+dialog.experience {
+  width: min(94vw, 1160px);
+  max-height: 96dvh;
+  border-color: #beb4ee28;
+  background: #121119;
+  box-shadow: 0 16px 130px #000c;
+  animation: tourOpen 0.36s both cubic-bezier(0.2, 0.77, 0.22, 1);
+}
+dialog.experience::backdrop {
+  background: #04030ad6;
+  backdrop-filter: blur(13px);
+}
+.tourInside {
+  display: flex;
+  flex-direction: column;
+}
+.tourHeader {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  padding: 15px 21px;
+  gap: 15px;
+  border-bottom: 1px solid #ffffff10;
+}
+.tourLocation {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.tourHeader strong {
+  font-size: 1.17rem;
+  letter-spacing: -0.04em;
+}
+.tourLocation > span,
+.compare > span {
+  color: #bdb8ce;
+  font-size: 0.9rem;
+}
+.windowButtons {
+  justify-content: flex-end;
+  gap: 8px;
+}
+.windowButtons button {
+  border: 1px solid #ffffff20;
+  background: #ffffff05;
+}
+.tourHeader .switch button {
+  height: 34px;
+  font-size: 0.875rem;
+}
+.theatreFrame {
+  height: clamp(320px, min(49vw, calc(95dvh - 228px)), 628px);
+  animation: tourAppear 0.36s both;
+}
+.theatreFrame.view {
+  background: #06050b;
+}
+.theatreFrame.model {
+  background: radial-gradient(
+    ellipse at 50% 43%,
+    #554053 0%,
+    #221827 43%,
+    #090810 82%
+  );
+}
+.theatreFrame.model:before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  top: 82%;
+  height: 14%;
+  left: 29%;
+  right: 29%;
+  background: radial-gradient(ellipse, #020105cf, transparent 65%);
+  filter: blur(5px);
+}
+.theatreFrame.model canvas {
+  position: relative;
+}
+.tourInside .viewportFooter {
+  inset: auto 20px 17px;
+}
+.recline {
+  background: #170f19bb;
+  border-color: #edbe8f94;
+  color: #ffe2c8;
+  font-size: 0.94rem;
+}
+.recline[aria-pressed="true"] {
+  background: #682f1ec9;
+}
+.seatConsole {
+  padding: 17px 22px 21px;
+  border-top: 1px solid #ffffff14;
+}
+.tierChoices {
+  gap: 9px;
+}
+.tierChoices button {
+  border: 1px solid #ffffff1c;
+  border-radius: 11px;
+  background: #ffffff03;
+  padding: 10px 15px;
+  flex: 1;
+  gap: 11px;
+  font-size: 0.92rem;
+}
+.tierChoices span {
+  color: #bcb7cc;
+  font-weight: 550;
+  font-size: 0.9rem;
+}
+.tierChoices [aria-pressed="true"] {
+  background: #312249;
+  border-color: #aa7ff3bb;
+}
+.tierChoices [aria-pressed="true"] span {
+  color: #d7bfff;
+}
+.tierChoices button:hover,
+.indexPick label:hover,
+.compare button:hover,
+.changeSeat.remove:hover {
+  background: #32293f;
+}
+.consoleBottom {
+  margin-top: 16px;
+  gap: 22px;
+  justify-content: space-between;
+}
+.indexPick,
+.compare {
+  gap: 7px;
+}
+.indexPick label,
+.changeSeat.remove {
+  position: relative;
+  border: 1px solid #ffffff29;
+  gap: 9px;
+  padding: 0 14px;
+  height: 42px;
+  background: #1c1a25;
+  border-radius: 10px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.indexPick svg {
+  width: 15px;
+}
+.indexPick select {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  font: inherit;
+}
+.indexPick option {
+  color: white;
+  background: #1c1a25;
+}
+.indexPick label:focus-within {
+  outline: 2px solid var(--violet);
+}
+.compare {
+  flex-wrap: wrap;
+  flex: 1;
+  justify-content: center;
+}
+.compare span {
+  margin-right: 3px;
+}
+.compare button {
+  font-size: 0.875rem;
+  border: 1px solid #ffffff21;
+  padding: 6px 11px;
+  border-radius: 8px;
+}
+.compare [aria-pressed="true"] {
+  background: #ab80ff2b;
+  border-color: #ba8aff80;
+  color: #e0d0ff;
+}
+.consoleBottom .changeSeat {
+  height: 42px;
+  min-width: 150px;
+  width: auto;
+  border-radius: 10px;
+  padding: 0 18px;
+  font-size: 0.936rem;
+  gap: 6px;
+}
+dialog.experience.expanded {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.expanded .tourInside {
+  height: 100%;
+}
+.expanded .theatreFrame {
+  flex: 1;
+  min-height: 270px;
+}
+.expanded .cinemaCanvas {
+  position: absolute;
+  inset: 0;
+}
+@keyframes tourOpen {
+  from {
+    transform: translateY(10px) scale(0.97);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes tourAppear {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (max-width: 940px) {
+  .tourLocation {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .tourLocation > span {
+    font-size: 0.84rem;
+  }
+  .compare > span {
+    display: none;
+  }
+  .theatreFrame {
+    height: clamp(290px, min(54vw, calc(95dvh - 236px)), 570px);
+  }
+}
+@media (max-width: 760px) {
+  .tourHeader {
+    padding: 13px 15px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .tourLocation {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+  .tourHeader .modeTabs {
+    order: 3;
+    width: 100%;
+  }
+  .tourHeader .modeTabs button {
+    flex: 1;
+  }
+  .theatreFrame {
+    height: clamp(250px, min(70vw, calc(95dvh - 290px)), 458px);
+  }
+  .seatConsole {
+    padding: 13px;
+  }
+  .tierChoices button {
+    gap: 3px;
+    flex-direction: column;
+    padding: 8px 5px;
+    font-size: 0.875rem;
+  }
+  .tierChoices span {
+    font-size: 0.813rem;
+  }
+  .consoleBottom {
+    margin-top: 12px;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .compare {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: start;
+  }
+  .compare span {
+    display: inline;
+  }
+  .consoleBottom .changeSeat {
+    min-width: 0;
+    font-size: 0.875rem;
+    padding: 0 11px;
+    gap: 5px;
+  }
+  .indexPick label {
+    font-size: 0.875rem;
+    gap: 5px;
+    padding: 0 10px;
+  }
+  .cameraTools {
+    right: 10px;
+    top: 10px;
+  }
+  .cameraTools button {
+    width: 31px;
+    height: 32px;
+  }
+  .cameraTools button svg {
+    width: 16px;
+  }
+  .tourInside .viewportFooter,
+  .mapControls {
+    inset: auto 11px 11px;
+  }
+  .mapControls > span,
+  .lookHint,
+  .mapControls button,
+  .recline {
+    font-size: 0.813rem;
+    padding: 8px;
+    gap: 5px;
+  }
+  .mapControls > span {
+    max-width: 54%;
+  }
+  .seating .legend {
+    gap: 14px;
+  }
+}
+@media (max-width: 530px) {
+  .seating .legend {
+    gap: 10px;
+    font-size: 0.75rem;
+  }
+  .seating .legend > span {
+    gap: 4px;
+  }
+  .seating .legend .chair {
+    width: 13px;
+    height: 12px;
+  }
+  .tourLocation > span {
+    font-size: 0.813rem;
+  }
+  .tourHeader strong {
+    font-size: 1.05rem;
+  }
+  .windowButtons {
+    gap: 4px;
+  }
+  .windowButtons button {
+    width: 30px;
+    height: 30px;
+  }
+  .tourHeader .modeTabs button {
+    font-size: 0.875rem;
+    height: 30px;
+  }
+  .compare span {
+    font-size: 0.813rem;
+  }
+  .indexPick label {
+    font-size: 0.843rem;
+  }
+  .theatreFrame {
+    height: clamp(277px, 42dvh, 365px);
+  }
+}
+@media (max-width: 395px) {
+  .seating .legend {
+    gap: 6px;
+    font-size: 0.72rem;
+  }
+  .indexPick label {
+    padding: 0 6px;
+  }
+  .consoleBottom {
+    gap: 9px;
+  }
+  .seatConsole {
+    padding: 10px;
+  }
+  .consoleBottom .changeSeat {
+    font-size: 0.813rem;
+    padding: 0 7px;
+  }
+  .tourLocation {
+    gap: 6px;
+  }
+  .lookHint {
+    font-size: 0.75rem;
+  }
+}
+@media (max-height: 580px) and (orientation: landscape) {
+  .tourHeader {
+    padding: 6px 12px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+  }
+  .tourHeader .modeTabs {
+    order: initial;
+  }
+  .tourLocation {
+    flex-direction: column;
+    align-items: start;
+    gap: 0;
+  }
+  .tourLocation strong {
+    font-size: 1rem;
+  }
+  .tourHeader .modeTabs button {
+    height: 29px;
+    font-size: 0.8rem;
+  }
+  .theatreFrame {
+    height: 60dvh;
+    min-height: 200px;
+  }
+  .seatConsole {
+    padding: 10px 14px;
+  }
+  .tierChoices button {
+    padding: 5px 9px;
+    flex-direction: row;
+  }
+  .expanded .theatreFrame {
+    min-height: 240px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.experience,
+  .theatreFrame {
+    animation: none !important;
+  }
+}

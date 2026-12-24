@@ -1,0 +1,208 @@
+.stageChoices {
+  display: flex;
+  gap: 9px;
+  align-items: stretch;
+}
+.stageChoices button {
+  font-size: 0.9rem;
+  font-weight: 700;
+  border-radius: 11px;
+  gap: 9px;
+  flex: 1;
+  background: #ffffff03;
+  border: 1px solid #ffffff1e;
+  min-height: 42px;
+  color: #c6c2d1;
+  white-space: nowrap;
+}
+.stageChoices button svg {
+  opacity: 0.67;
+}
+.stageChoices button:hover {
+  background: #31263f;
+}
+.stageChoices button[aria-pressed="true"] {
+  background: #33234a;
+  border-color: #b494ffad;
+  color: #fff;
+}
+.stageChoices button[aria-pressed="true"] svg {
+  opacity: 1;
+}
+.stageChoices .stageExport {
+  flex: 0 0 auto;
+  padding-inline: 15px;
+  gap: 7px;
+  color: #d5bdff;
+}
+.stageExport[disabled] svg {
+  animation: spin 1.5s infinite linear;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.concertSeating .stageChoices {
+  margin-top: 16px;
+}
+.concertSeating .legend {
+  margin-top: 15px;
+}
+.tour.stageScene {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  margin-top: 14px;
+  background:
+    radial-gradient(
+      ellipse at 50% 46%,
+      rgba(var(--wash), 0.29),
+      transparent 73%
+    ),
+    #080810;
+  border: 1px solid #ffffff10;
+  height: clamp(356px, 30vw, 520px);
+}
+.stageHaze {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: screen;
+}
+.stageScene .mapControls button {
+  font-weight: 650;
+}
+.stageScene.mapMode .mapControls {
+  justify-content: center;
+}
+.stageScene.mapMode .mapControls > span {
+  max-width: 100%;
+  font-size: 0.84rem;
+  padding: 7px 12px;
+}
+.stageScene .cameraTools,
+.stageExtras {
+  top: 12px;
+}
+.stageExtras {
+  position: absolute;
+  left: 14px;
+  display: flex;
+  gap: 6px;
+  padding: 3px;
+  border: 1px solid #ffffff26;
+  background: #0b0913aa;
+  border-radius: 12px;
+  backdrop-filter: blur(12px);
+}
+.stageExtras button {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+}
+.stageExtras button:hover,
+.stageExtras button[aria-pressed="true"] {
+  background: #ffffff19;
+  color: #d3befe;
+}
+.concertTour .stageScene {
+  margin: 0;
+  height: clamp(340px, min(55vw, calc(94dvh - 208px)), 690px);
+  border-radius: 0;
+}
+.concertTour.expanded .stageScene {
+  flex: 1;
+  min-height: 240px;
+}
+.concertTour .compare {
+  margin-top: 14px;
+}
+.concertTour .tourLocation {
+  flex-wrap: wrap;
+  row-gap: 1px;
+}
+.concertSeating .mapHead {
+  flex-wrap: wrap;
+}
+.concertSeating .mapHead .switch {
+  margin-left: auto;
+}
+@media (max-width: 760px) {
+  .stageChoices {
+    gap: 6px;
+  }
+  .stageChoices button {
+    font-size: 0.875rem;
+    gap: 4px;
+  }
+  .stageChoices button svg {
+    width: 24px;
+  }
+  .stageChoices .stageExport span {
+    display: none;
+  }
+  .stageChoices .stageExport {
+    padding: 0 9px;
+  }
+  .stageExtras {
+    left: 10px;
+  }
+  .stageExtras button {
+    width: 30px;
+    height: 32px;
+  }
+  .concertTour .tourLocation {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .concertSeating .stageScene {
+    height: clamp(291px, 79vw, 375px);
+  }
+  .concertSeating .stageScene.mapMode {
+    height: clamp(300px, 84vw, 440px);
+  }
+}
+@media (max-width: 555px) {
+  .concertSeating .mapHead .switch {
+    width: 100%;
+  }
+  .concertSeating .mapHead .switch button {
+    flex: 1;
+  }
+  .concertSeating .mapHead .mapTitle {
+    display: none;
+  }
+  .stageChoices button:not(.stageExport) {
+    flex-direction: column;
+    gap: 1px;
+    padding: 5px;
+  }
+  .stageChoices button svg {
+    height: 17px;
+    width: 23px;
+  }
+  .stageChoices .stageExport {
+    padding-inline: 10px;
+  }
+  .concertTour .stageScene {
+    height: clamp(300px, 48dvh, 445px);
+  }
+  .stageScene .mapControls > span {
+    font-size: 0.75rem;
+  }
+  .stageScene .mapControls button {
+    font-size: 0.81rem;
+  }
+}
+@media (max-width: 360px) {
+  .stageScene .mapControls button svg,
+  .stageScene .mapControls > span svg {
+    display: none;
+  }
+  .stageChoices button {
+    font-size: 0.8125rem;
+  }
+}
