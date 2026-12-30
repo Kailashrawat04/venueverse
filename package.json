@@ -1,31 +1,48 @@
 {
   "name": "venueverse",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build && node scripts/build.mjs",
     "preview": "vite preview",
     "test": "node --test",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "stack": "vite build --mode stack && node scripts/compress.mjs",
+    "check": "tsc --noEmit && node scripts/check.mjs",
+    "smoke": "node --env-file-if-exists=.local/client.env qa/smoke.mjs",
+    "e2e": "node qa/browser.mjs",
+    "start": "node scripts/setup.mjs && docker compose up -d --build --wait --wait-timeout 420 && node qa/seed.mjs",
+    "seed": "node qa/seed.mjs",
+    "stop": "docker compose down",
+    "upgrade": "node scripts/upgrade.mjs",
+    "integration": "node --env-file-if-exists=.local/client.env qa/upgrade.mjs",
+    "expiry": "node qa/expiry.mjs",
+    "tour": "node scripts/tour.mjs",
+    "stadiums": "node qa/stadiums.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "^5.2.6",
+    "@react-three/drei": "^10.7.0",
+    "@react-three/fiber": "^9.3.0",
+    "lucide-react": "^0.545.0",
+    "qrcode": "^1.5.4",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
-    "three": "^0.180.0",
-    "@react-three/fiber": "^9.3.0",
-    "@react-three/drei": "^10.7.0",
-    "lucide-react": "^0.545.0",
-    "@fontsource-variable/manrope": "^5.2.6",
-    "qrcode": "^1.5.4"
+    "three": "^0.180.0"
   },
   "devDependencies": {
-    "vite": "^7.1.7",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.0.4",
     "drizzle-kit": "^0.31.5",
     "drizzle-orm": "^0.44.5",
+    "esbuild": "^0.25.10",
     "fflate": "^0.8.2",
-    "esbuild": "^0.25.10"
+    "playwright": "^1.56.1",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3",
+    "vite": "^7.1.7"
   }
 }

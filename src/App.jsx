@@ -1,3 +1,5 @@
+import { groundFor } from "./venues/cricket/grounds.js";
+import { StadiumTour } from "./venues/cricket/Tour.jsx";
 import { ConcertTour } from "./venues/stage/Stage.jsx";
 import { SeatExperience } from "./venues/cinema/Experience.jsx";
 import React, { useEffect, useState, useRef, useMemo } from "react";
@@ -11,19 +13,58 @@ import {
   Tickets,
   PreviewDialog,
 } from "./components/Checkout.jsx";
-import { keyOf, getEvent, defaultShow, money } from "./data/catalog.js";
+import {
+  keyOf,
+  getEvent,
+  defaultShow,
+  money,
+  fromKey,
+} from "./data/catalog.js";
 import { allSeats, unavailable, total } from "./data/layout.js";
 import { request, release } from "./booking/client.js";
 
+import { live, api, asShow, subscribe, recommend } from "./booking/live";
+import { LiveTools } from "./components/LiveTools";
+import { Modal } from "./components/Picker";
+import "./live.css";
 export default function App() {
   const [stage, setStage] = useState("arena");
-  const [show, change] = useState(() => defaultShow("orbit"));
+  const [show, change] = useState(() => {
+    const query = new URLSearchParams(location.search)
+      .get("stadium")
+      ?.toLowerCase();
+    const city = ["Mumbai", "Delhi", "Ahmedabad"].find(
+      (c) => c.toLowerCase() === query,
+    );
+    return city ? defaultShow("cricket", city) : defaultShow("orbit");
+  });
   const key = keyOf(show),
     event = getEvent(show.id),
     kind = event.kind;
-  const layout = useMemo(() => allSeats(kind), [kind]);
+  const ground = kind === "cricket" && groundFor(show.city);
+  const [snapshot, update] = useState(null),
+    [alternatives, suggest] = useState([]);
+  const prices = useMemo(
+    () =>
+      new Map(
+        snapshot?.inventory.map(([id, paise]) => [id, paise / 100]) || [],
+      ),
+    [snapshot],
+  );
+  const layout = useMemo(
+    () =>
+      allSeats(kind).map((s) => ({ ...s, price: prices.get(s.id) ?? s.price })),
+    [kind, prices],
+  );
+  const [mode, chooseMode] = useState("success");
+  const serial = useRef(0);
+  const conflict = useRef([]);
+  const holdRetry = useRef(null);
+  const ticketRequest = useRef(0);
+  const [ticketPage, setPage] = useState({ page: 1, more: false });
+  const attempt = useRef(null);
   const [reserved, setReserved] = useState([]),
-    [ids, select] = useState(["F8", "F9"]);
+    [ids, select] = useState(live || ground ? [] : ["F8", "F9"]);
   const [hover, showSeat] = useState(null),
     [dialog, showDialog] = useState(""),
     [busy, wait] = useState(false);
@@ -38,9 +79,13 @@ export default function App() {
     () =>
       new Set([
         ...reserved,
-        ...layout.filter((s) => unavailable(key, s)).map((s) => s.id),
+        ...(live
+          ? !snapshot || snapshot.cancelled || snapshot.closed
+            ? layout.map((s) => s.id)
+            : []
+          : layout.filter((s) => unavailable(key, s)).map((s) => s.id)),
       ]),
-    [reserved, key, layout],
+    [reserved, key, layout, snapshot],
   );
   const seats = ids
     .map((id) => layout.find((s) => s.id === id))
@@ -49,23 +94,104 @@ export default function App() {
     seats.at(-1) ??
     layout.find((s) => s.id === (kind === "cinema" ? "F8" : "101-D6"));
   async function refresh() {
+    const n = ++serial.current;
     try {
       await released.current;
-      const data = await request("state", { key });
-      if (key === current.current) {
-        setReserved(data);
-        select((list) => list.filter((id) => !data.includes(id)));
+      const snap = live ? await api("shows/" + asShow(key) + "/seats") : null;
+      const data = live
+        ? snap.inventory.filter((row) => row[2] !== "FREE").map((row) => row[0])
+        : await request("state", { key });
+      if (key !== current.current || serial.current !== n) return;
+      update(snap);
+      setReserved(data);
+      suggest((old) =>
+        old.filter((a) => a.ids.every((id) => !data.includes(id))),
+      );
+      if (live) {
+        const lost = ids.filter((i) => data.includes(i));
+        if (lost.length && !dialog && !busy) {
+          const group = layout.filter((s) => lost.includes(s.id));
+          conflict.current = lost;
+          suggest(recommend(layout, new Set([...data, ...ids]), group));
+          notify(
+            lost.join(", ") +
+              " just became unavailable. Your other picks are saved.",
+          );
+        }
       }
+      select((list) => list.filter((id) => !data.includes(id)));
     } catch (e) {
       if (key === current.current) notify(e.message);
     }
   }
+  const latest = useRef(refresh);
+  latest.current = refresh;
   useEffect(() => {
     if (dialog || busy) return;
     refresh();
-    const id = setInterval(refresh, 20000);
-    return () => clearInterval(id);
+    const id = setInterval(() => latest.current(), live ? 7000 : 20000);
+    const off = live ? subscribe(asShow(key), () => latest.current()) : null;
+    return () => {
+      clearInterval(id);
+      off?.();
+      serial.current++;
+    };
   }, [key, dialog, busy]);
+  function display(result) {
+    setOrder({ ...result, received: Date.now() });
+    if (result.status === "HELD") showDialog("review");
+    else if (result.status === "CONFIRMED") {
+      select([]);
+      showDialog("success");
+      sessionStorage.removeItem("vv:last");
+    } else {
+      showDialog("outcome");
+      if (!["PENDING", "REFUND_PENDING"].includes(result.status))
+        sessionStorage.removeItem("vv:last");
+    }
+  }
+  useEffect(() => {
+    if (!live) return;
+    const saved = sessionStorage.getItem("vv:last");
+    if (!saved) return;
+    try {
+      const data = JSON.parse(saved);
+      attempt.current = data.attempt;
+      chooseMode(data.attempt?.mode || "success");
+      api("bookings/" + data.ticket)
+        .then((result) => {
+          change(fromKey(result.key));
+          select(result.seats);
+          display(result);
+        })
+        .catch((e) => notify(e.message));
+    } catch {
+      sessionStorage.removeItem("vv:last");
+    }
+  }, []);
+  useEffect(() => {
+    if (
+      dialog !== "outcome" ||
+      !["PENDING", "REFUND_PENDING"].includes(order?.status)
+    )
+      return;
+    let alive = true;
+    const id = setInterval(async () => {
+      try {
+        const fresh = await api("bookings/" + order.ticket);
+        if (alive && fresh.status !== order.status) {
+          report("");
+          display(fresh);
+        }
+      } catch (e) {
+        if (alive) report(e.message);
+      }
+    }, 1500);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [dialog, order?.status, order?.ticket]);
   useEffect(() => {
     if (message) {
       const id = setTimeout(() => notify(""), 4100);
@@ -74,20 +200,38 @@ export default function App() {
   }, [message]);
   function switchShow(next) {
     if (keyOf(next) === key || busy) return;
+    update(null);
+    suggest([]);
+    if (location.search.includes("stadium=") || next.id === "cricket") {
+      const url = new URL(location.href);
+      if (next.id === "cricket" && groundFor(next.city))
+        url.searchParams.set("stadium", next.city);
+      else url.searchParams.delete("stadium");
+      history.replaceState(null, "", url);
+    }
     change(next);
     select([]);
     setReserved([]);
     showSeat(null);
   }
   function toggle(s) {
-    if (blocked.has(s.id) || busy) return;
+    if (!s || blocked.has(s.id) || busy) return;
+    suggest([]);
     if (ids.includes(s.id)) select(ids.filter((i) => i !== s.id));
     else if (ids.length >= 8) notify("You can book up to 8 seats at a time.");
     else select([...ids, s.id]);
   }
   function close() {
+    ticketRequest.current++;
     if (busy && dialog !== "tickets") return;
-    if (dialog === "review" && order)
+    if (live && dialog === "review" && order) {
+      sessionStorage.removeItem("vv:last");
+      released.current = api(
+        "holds/" + order.ticket,
+        undefined,
+        "DELETE",
+      ).catch(() => notify("The timer will release this hold."));
+    } else if (dialog === "review" && order)
       released.current = release(order.ticket).catch(() =>
         notify("Your hold will expire automatically."),
       );
@@ -100,7 +244,33 @@ export default function App() {
     report("");
     try {
       await released.current;
-      const hold = await request("hold", { key, seats: ids });
+      const selection = key + ":" + [...ids].sort().join(",");
+      if (live && holdRetry.current?.selection !== selection)
+        holdRetry.current = { selection, key: crypto.randomUUID() };
+      const hold = live
+        ? await api(
+            "holds",
+            { show: asShow(key), seats: ids },
+            "POST",
+            undefined,
+            holdRetry.current.key,
+          )
+        : await request("hold", { key, seats: ids });
+      if (live) {
+        holdRetry.current = null;
+        if (hold.status !== "HELD")
+          throw Error(
+            "This hold is no longer active. Select your seats again.",
+          );
+        sessionStorage.setItem(
+          "vv:last",
+          JSON.stringify({ ticket: hold.ticket }),
+        );
+        hold.received = Date.now();
+        attempt.current = null;
+        chooseMode("success");
+        suggest([]);
+      }
       setOrder(hold);
       showDialog("review");
     } catch (e) {
@@ -110,7 +280,30 @@ export default function App() {
     }
   }
   async function confirm() {
+    if (busy) return;
     wait(true);
+    if (live) {
+      attempt.current ??= {
+        id: order.ticket,
+        amount: order.amount,
+        currency: "INR",
+        mode,
+        retry: crypto.randomUUID(),
+      };
+      sessionStorage.setItem(
+        "vv:last",
+        JSON.stringify({ ticket: order.ticket, attempt: attempt.current }),
+      );
+      try {
+        display(await api("checkout", attempt.current));
+        report("");
+      } catch (e) {
+        report(e.message);
+      } finally {
+        wait(false);
+      }
+      return;
+    }
     try {
       await request("confirm", { key, ticket: order.ticket });
       select([]);
@@ -126,6 +319,10 @@ export default function App() {
   async function cancel() {
     wait(true);
     try {
+      if (live) {
+        display(await api("bookings/" + order.ticket + "/cancel", {}));
+        return;
+      }
       await request("cancel", { ticket: order.ticket });
       showDialog("");
       notify("Booking cancelled and seats released.");
@@ -135,53 +332,130 @@ export default function App() {
       wait(false);
     }
   }
-  async function onTickets() {
+  function onTickets() {
+    return ticketsAt(1);
+  }
+  async function ticketsAt(page) {
     if (busy) return;
+    const requestId = ++ticketRequest.current;
     showDialog("tickets");
     setOrders(null);
     report("");
     try {
-      setOrders(await request("tickets"));
+      const result = live
+        ? await api("bookings?page=" + page + "&size=6")
+        : { items: await request("tickets"), hasMore: false };
+      if (requestId !== ticketRequest.current) return;
+      setPage({ page, more: result.hasMore });
+      setOrders(result.items);
     } catch (e) {
-      report(e.message);
+      if (requestId === ticketRequest.current) report(e.message);
     }
   }
-  const modalProps = { close, order, busy, error };
+  async function reissue() {
+    wait(true);
+    try {
+      setOrder(await api("bookings/" + order.ticket + "/reissue", {}));
+      report("");
+    } catch (e) {
+      report(e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  const modalProps = {
+    close,
+    order,
+    busy,
+    error,
+    reissue,
+    mode,
+    chooseMode,
+    locked: !!attempt.current,
+  };
   return (
     <>
       <ShowHeader {...{ show, switchShow, onTickets }} />
-      <main className="wrap grid">
-        <SeatMap
-          key={key}
-          {...{ stage, setStage }}
-          expandStage={() => showDialog("stage")}
-          kind={kind}
-          eventId={show.id}
-          blocked={blocked}
-          chosen={ids}
-          onSeat={toggle}
-          active={active}
-          open={() => showDialog("preview")}
-          setFocus={showSeat}
+      {live && (
+        <LiveTools
+          showKey={key}
+          inventory={snapshot}
+          refresh={refresh}
+          switchShow={switchShow}
+          pick={(id) => toggle(layout.find((s) => s.id === id))}
         />
-        <Summary
-          stage={stage}
-          event={event}
-          focus={hover || active}
-          seats={seats}
-          clear={() => select([])}
-          onSeat={toggle}
-          open={() => showDialog("preview")}
-          review={review}
-          busy={busy}
-        />
-      </main>
+      )}
+      {live && alternatives.length > 0 && (
+        <section className="wrap replacement">
+          <strong>{conflict.current.join(", ")} unavailable</strong>
+          {alternatives.map((a) => (
+            <button
+              className="outline"
+              key={a.ids.join()}
+              onClick={() => {
+                select((list) => [...list, ...a.ids]);
+                suggest([]);
+              }}
+            >
+              Add {a.ids.join(", ")} · {money(a.price)}
+              <small>{a.reason}</small>
+            </button>
+          ))}
+          <button onClick={() => suggest([])}>Dismiss</button>
+        </section>
+      )}
+      {ground ? (
+        <main key={key} className="wrap cContent vvPage">
+          <StadiumTour
+            ground={ground}
+            layout={layout}
+            blocked={blocked}
+            chosen={ids}
+            onSeat={toggle}
+            review={review}
+            busy={busy}
+            chooseCity={(city) => switchShow({ ...show, city })}
+          />
+        </main>
+      ) : (
+        <main key={key} className="wrap grid vvPage">
+          <SeatMap
+            key={key}
+            prices={prices}
+            {...{ stage, setStage }}
+            expandStage={() => showDialog("stage")}
+            kind={kind}
+            eventId={show.id}
+            blocked={blocked}
+            chosen={ids}
+            onSeat={toggle}
+            active={active}
+            open={() => showDialog("preview")}
+            setFocus={showSeat}
+          />
+          <Summary
+            stage={stage}
+            event={event}
+            focus={hover || active}
+            seats={seats}
+            clear={() => select([])}
+            onSeat={toggle}
+            open={() => showDialog("preview")}
+            review={review}
+            busy={busy}
+          />
+        </main>
+      )}
       <footer className="wrap">
         <span>VenueVerse · Demo bookings</span>
-        <a href="/venueverse-source.zip" download>
-          <Code2 size={16} />
-          Download project
-        </a>
+        {live ? (
+          <span>2.2 · Test payments</span>
+        ) : (
+          <a href="/venueverse-source.zip" download>
+            <Code2 size={16} />
+            Download project
+          </a>
+        )}
       </footer>
       <div className="mobileDock">
         <button className="smallView" onClick={() => showDialog("preview")}>
@@ -231,13 +505,50 @@ export default function App() {
           success={dialog === "success"}
         />
       )}
+      {dialog === "outcome" && order && (
+        <Modal
+          title={
+            {
+              PENDING: "Payment pending",
+              DECLINED: "Payment declined",
+              REFUND_PENDING: "Refund pending",
+              REFUNDED: "Refund completed",
+              EXPIRED: "Hold expired",
+              CANCELLED: "Show cancelled",
+              RELEASED: "Seats released",
+            }[order.status] || order.status
+          }
+          close={close}
+        >
+          <div className="vvform">
+            <p>
+              {order.seats.join(", ")} · {money(order.amount / 100)} · Test
+              payment
+            </p>
+            <p>
+              {order.status === "PENDING"
+                ? "We’re waiting for confirmation. You can check My tickets at any time."
+                : order.status === "EXPIRED"
+                  ? "These seats are no longer held. A late success will be refunded."
+                  : "See My tickets for the latest status."}
+            </p>
+            <small className="codeValue">Reference {order.ticket}</small>
+            {error && <p role="alert">{error}</p>}
+            <button className="primary" onClick={close}>
+              Back to seats
+            </button>
+          </div>
+        </Modal>
+      )}
       {dialog === "tickets" && (
         <Tickets
           {...modalProps}
           orders={orders}
+          pageInfo={ticketPage}
+          go={ticketsAt}
           pick={(o) => {
             setOrder(o);
-            showDialog("ticket");
+            showDialog(live && o.status !== "CONFIRMED" ? "outcome" : "ticket");
           }}
         />
       )}

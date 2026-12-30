@@ -1,0 +1,38 @@
+> venueverse@2.1.0 test
+> node --test
+
+✔ All venues have distinct, finite seat coordinates and prices (29.22377ms)
+✔ Conflicting group is rejected as a whole and release restores availability (16.708916ms)
+✔ Confirmation is idempotent and tickets are scoped to the same visitor (7.368551ms)
+✔ A hold expires at five minutes (3.750905ms)
+✔ Sold, duplicate, invalid, oversized or expired selections are rejected (6.361529ms)
+✔ Bookings remain independent across dates, screens and stadiums (7.035752ms)
+✔ All 144 seat centres pick the same seat as the booking map at three aspect ratios (64.406904ms)
+✔ Every seated camera faces the screen in portrait and landscape (22.549973ms)
+✔ Chair models have distinct profiles, valid triangle indices and finite coordinates (107.828303ms)
+✔ Each recliner assembly maintains a fixed pivot radius, throughout the stroke (143.904112ms)
+✔ Headrest and footrest clear both recliner platforms, including full extension (65.656281ms)
+✔ Camera flights ease in, lift clear of rows and take the short rotation past 180 degrees (0.787243ms)
+✔ Software fallback renders distinct upright and reclined silhouettes without WebGL (34.471155ms)
+✔ Argon2id setup uses per-credential random salts and rejects short fixtures (193.792302ms)
+✔ GLB intake keeps clean files for review and fails closed on scanner outage (2.92161ms)
+✔ No external resources, malformed chunks or oversized geometry (0.535254ms)
+✔ Local deployment path · none (6.497623ms)
+✔ Local deployment path · build (0.779992ms)
+✔ Local deployment path · readiness (0.402625ms)
+✔ Local deployment path · api (0.178559ms)
+✔ Local deployment path · recovery (0.211257ms)
+✔ Local deployment path · backup (0.440773ms)
+✔ Local deployment path · scaled (0.158428ms)
+✔ All concert seat centres resolve to their booking block on wide and narrow screens (120.560017ms)
+✔ All 1,584 seated cameras face the performance area (58.938924ms)
+✔ Concert rigs have unique footprints, two mapped displays, aligned buffers and valid indices (242.555751ms)
+✔ Cinema apron and curtains leave the first row and projection surface clear (17.484341ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1405.332807

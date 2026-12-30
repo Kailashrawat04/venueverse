@@ -1,0 +1,5 @@
+PASS Mumbai, Delhi, Ahmedabad 2304 seats each, independent holds, duplicate rejection and release on 101-A1
+PASS live Mumbai inventory, seat, hold dialog and release
+PASS live Delhi inventory, seat, hold dialog and release
+PASS live Ahmedabad inventory, seat, hold dialog and release
+PASS live mobile width 375

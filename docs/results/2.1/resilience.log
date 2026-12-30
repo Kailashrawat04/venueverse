@@ -1,0 +1,9 @@
+PASS backup archive restore, retention, no restored active sessions and matching ledger checks
+PASS hold and release with one replica stopped
+vv_circuit_skipped_total{replica="1",unit="gateway",unit_target="booking"} 5.0
+vv_upstream_total{replica="0",result="ok",unit="gateway",unit_target="booking"} 223.0
+vv_upstream_total{replica="1",result="failed",unit="gateway",unit_target="booking"} 3.0
+vv_upstream_total{replica="1",result="ok",unit="gateway",unit_target="booking"} 206.0
+vv_map_cache_total{result="hit",unit="booking"} 58.0
+vv_map_cache_total{result="miss",unit="booking"} 35.0
+PASS JSON request logs, gateway histogram and matching trace ID across at least three OTLP spans

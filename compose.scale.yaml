@@ -1,0 +1,55 @@
+services:
+  booking2:
+    extends: {file: compose.yaml, service: booking}
+    depends_on:
+      booking: {condition: service_healthy}
+  gateway:
+    environment:
+      BOOKING_URL: http://booking:8080,http://booking2:8080
+      JOIN_LIMIT: 3000
+      WRITE_LIMIT: 15000
+      READ_LIMIT: 60000
+  catalog:
+    environment:
+      BOOKING_URL: http://booking:8080,http://booking2:8080
+  worker:
+    environment:
+      BOOKING_URL: http://booking:8080,http://booking2:8080
+      KAFKA: kafka:9092
+  kafka:
+    image: apache/kafka:3.9.1@sha256:4ceccc577f03f51f6af8dbfda55194d0d892f4fa7913ffbded567ce3895622ed
+    mem_limit: 1g
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_HEAP_OPTS: "-Xmx384m -Xms192m"
+  prometheus:
+    image: prom/prometheus:v3.4.1@sha256:9abc6cf6aea7710d163dbb28d8eeb7dc5baef01e38fa4cd146a406dd9f07f70d
+    volumes:
+      - ./.local/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/latency.yml:/etc/prometheus/latency.yml:ro
+    mem_limit: 512m
+  grafana:
+    image: grafana/grafana:12.0.2@sha256:b5b59bfc7561634c2d7b136c4543d702ebcc94a3da477f21ff26f89ffd4214fa
+    env_file: .local/grafana.env
+    volumes:
+      - ./infra/datasource.yaml:/etc/grafana/provisioning/datasources/prometheus.yaml:ro
+      - ./infra/dashboards.yaml:/etc/grafana/provisioning/dashboards/vv.yaml:ro
+      - ./infra/dashboards:/etc/venueverse/dashboards:ro
+    ports: ["127.0.0.1:3000:3000"]
+    mem_limit: 480m
+  load:
+    image: grafana/k6:1.1.0@sha256:aa8202f377550cee0c8bad295bbe8d2d4d4cf88d15c98383e9ecc53c56882308
+    profiles: [load]
+    volumes: ["./qa:/qa:ro"]
+    command: run /qa/load.js
+    environment:
+      PROFILE: ${PROFILE:-short}
+      SHOW: ${SHOW:-}

@@ -1,3 +1,4 @@
+import { groundFor } from "../venues/cricket/grounds.js";
 import React from "react";
 import {
   Clapperboard,
@@ -78,7 +79,9 @@ export default function ShowHeader({ show, switchShow, onTickets }) {
                     switchShow(
                       defaultShow(
                         events.find((e) => e.kind === kind).id,
-                        city,
+                        kind === "cricket" && !groundFor(city)
+                          ? "Mumbai"
+                          : city,
                         0,
                         day,
                       ),
@@ -112,7 +115,13 @@ export default function ShowHeader({ show, switchShow, onTickets }) {
           </div>
         </div>
       </header>
-      <section className={"hero " + id}>
+      <section
+        className={
+          "hero " +
+          id +
+          (id === "cricket" && groundFor(city) ? " realGround" : "")
+        }
+      >
         <div
           className="banner"
           key={id}

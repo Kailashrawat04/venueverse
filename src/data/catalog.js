@@ -1,6 +1,8 @@
+import { groundFor } from "../venues/cricket/grounds.js";
 // A show is identified by the entire combination, including date and physical screen.
 export const cities = {
   Mumbai: ["Lower Parel", "Bandra", "Marine Drive"],
+  Ahmedabad: ["Thaltej", "Vastrapur", "Motera"],
   Delhi: ["Saket", "Vasant Kunj", "Central Delhi"],
   Bengaluru: ["Koramangala", "Whitefield", "Cubbon Park"],
   Pune: ["Koregaon Park", "Kalyani Nagar", "Gahunje"],
@@ -82,6 +84,10 @@ export function screenName(id, hall) {
 export function venue({ id, city, hall }) {
   const e = getEvent(id),
     s = halls[hall];
+  if (e.kind === "cricket" && groundFor(city)) {
+    const g = groundFor(city);
+    return g.name + ", " + g.area + " · " + city;
+  }
   return e.venue
     ? e.venue + ", " + cities[city][2]
     : s.name + ", " + cities[city][s.area] + " · " + screenName(id, hall);

@@ -1,0 +1,10 @@
+PASS Wankhede-study.glb 12805864 bytes 12 meshes, 2304 chairs
+PASS Mumbai section, seating grid, seat view, controls
+PASS Arun-Jaitley-study.glb 12427124 bytes 12 meshes, 2304 chairs
+PASS Delhi section, seating grid, seat view, controls
+PASS Narendra-Modi-study.glb 18492776 bytes 12 meshes, 2304 chairs
+PASS Ahmedabad section, seating grid, seat view, controls
+PASS narrow viewport, no JS exceptions
+PASS reloaded Wankhede-study.glb 2304 chairs, 8 textured meshes
+PASS reloaded Arun-Jaitley-study.glb 2304 chairs, 8 textured meshes
+PASS reloaded Narendra-Modi-study.glb 2304 chairs, 8 textured meshes

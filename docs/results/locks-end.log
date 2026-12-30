@@ -1,0 +1,13 @@
+Port 18081
+vv_inventory_lock_seconds_count{unit="booking"} 24
+vv_inventory_lock_seconds_sum{unit="booking"} 0.137617939
+vv_inventory_lock_seconds_max{unit="booking"} 0.028511974
+Port 18085
+vv_inventory_lock_seconds_count{unit="booking"} 18
+vv_inventory_lock_seconds_sum{unit="booking"} 0.145809388
+vv_inventory_lock_seconds_max{unit="booking"} 0.033961825
+ outstanding | oldest_seconds 
+-------------+----------------
+           0 |              0
+(1 row)
+

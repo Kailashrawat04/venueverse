@@ -63,7 +63,16 @@ export function Picker({
                 toggle(false);
               }}
             >
-              {o.image && <img src={o.image} alt="" />}
+              {o.image && (
+                <img
+                  width="75"
+                  height="52"
+                  loading="lazy"
+                  decoding="async"
+                  src={o.image}
+                  alt=""
+                />
+              )}
               <span>
                 {o.title}
                 {o.sub && <small>{o.sub}</small>}

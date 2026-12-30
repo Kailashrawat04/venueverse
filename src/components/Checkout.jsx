@@ -1,3 +1,4 @@
+import { Pagination, Skeleton } from "./ShowSearch";
 import { CinemaCanvas } from "../venues/cinema/CinemaScene.jsx";
 import React, { useState, useEffect } from "react";
 import QRCode from "qrcode";
@@ -179,15 +180,34 @@ export function TicketDetails({ order }) {
           <strong>
             {seats.length} {seats.length === 1 ? "ticket" : "tickets"}
           </strong>
-          <strong>{money(total(seats))}</strong>
+          <strong>
+            {money(order.amount != null ? order.amount / 100 : total(seats))}
+          </strong>
         </div>
       </div>
     </>
   );
 }
-export function Review({ order, confirm, close, busy, error }) {
+export function Review({
+  order,
+  confirm,
+  close,
+  busy,
+  error,
+  mode,
+  chooseMode,
+  locked,
+}) {
   const [now, tick] = useState(Date.now());
-  const left = Math.max(0, Math.ceil((order.expires - now) / 1000));
+  const left = Math.max(
+    0,
+    Math.ceil(
+      (order.expires -
+        now +
+        (order.received ? order.received - order.serverTime : 0)) /
+        1000,
+    ),
+  );
   useEffect(() => {
     const timer = setInterval(() => tick(Date.now()), 500);
     return () => clearInterval(timer);
@@ -207,6 +227,23 @@ export function Review({ order, confirm, close, busy, error }) {
       <p className="minor notice">
         Demo booking only. No payment will be taken.
       </p>
+      {order.trace && (
+        <label className="minor">
+          Test payment
+          <select
+            className="vvselect"
+            value={mode}
+            disabled={locked || busy}
+            onChange={(e) => chooseMode(e.target.value)}
+          >
+            <option value="success">Approve</option>
+            <option value="decline">Decline</option>
+            <option value="slow">Delay 12 seconds</option>
+            <option value="late">Approve after expiry</option>
+          </select>
+          <small>Cancellation closes 30 minutes before showtime.</small>
+        </label>
+      )}
       {error && <p role="alert">{error}</p>}
       <button
         className="primary"
@@ -218,21 +255,32 @@ export function Review({ order, confirm, close, busy, error }) {
     </Modal>
   );
 }
-export function TicketDialog({ order, close, success, cancel, busy, error }) {
+export function TicketDialog({
+  order,
+  close,
+  success,
+  cancel,
+  busy,
+  error,
+  reissue,
+}) {
   const [qr, update] = useState(""),
     [ask, set] = useState(false);
+  const [page, choose] = useState(0);
+  const pass = order.codes?.[page];
   const ref = "VV-" + order.ticket.slice(0, 8).toUpperCase();
   useEffect(() => {
     QRCode.toDataURL(
-      "VenueVerse demo | " +
-        order.ticket +
-        " | " +
-        order.key +
-        " | " +
-        order.seats.join(", "),
+      pass?.code ||
+        "VenueVerse demo | " +
+          order.ticket +
+          " | " +
+          order.key +
+          " | " +
+          order.seats.join(", "),
       { width: 230, margin: 2 },
     ).then(update);
-  }, [order]);
+  }, [order, page]);
   return (
     <Modal title={success ? "Booking confirmed" : "Your ticket"} close={close}>
       <div id="printTicket">
@@ -241,15 +289,49 @@ export function TicketDialog({ order, close, success, cancel, busy, error }) {
           VenueVerse <span>DEMO TICKET</span>
         </div>
         <TicketDetails order={order} />
+        {pass && (
+          <div className="passes">
+            {order.codes.map((item, i) => (
+              <button
+                key={item.seat}
+                aria-pressed={i === page}
+                onClick={() => choose(i)}
+              >
+                {item.seat} {item.used ? "· Used" : ""}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="tear">
           <div>
             <strong>{ref}</strong>
             <p className="minor">Not valid for entry</p>
           </div>
-          {qr && <img alt="Booking QR code" src={qr} />}
+          {qr ? (
+            <img alt="Booking QR code" width="105" height="105" src={qr} />
+          ) : (
+            <div className="qrSpace" aria-label="Creating QR code" />
+          )}
         </div>
       </div>
       {error && <p role="alert">{error}</p>}
+      {pass && (
+        <>
+          <p className="codeValue">
+            Seat {pass.seat} · <span data-testid="pass">{pass.code}</span>
+          </p>
+          <button
+            disabled={busy || order.codes.some((p) => p.used)}
+            className="cancelLink"
+            onClick={() => {
+              if (window.confirm("Replace all QR codes for this booking?"))
+                reissue();
+            }}
+          >
+            Reissue codes
+          </button>
+        </>
+      )}
       {ask ? (
         <>
           <p className="notice">
@@ -282,13 +364,13 @@ export function TicketDialog({ order, close, success, cancel, busy, error }) {
     </Modal>
   );
 }
-export function Tickets({ orders, pick, close, error }) {
+export function Tickets({ orders, pick, close, error, pageInfo, go }) {
   return (
     <Modal title="My tickets" close={close}>
       {error ? (
         <p role="alert">{error}</p>
       ) : !orders ? (
-        <p className="notice">Loading tickets…</p>
+        <Skeleton label="Loading tickets" />
       ) : !orders.length ? (
         <div className="noTickets">
           <Ticket />
@@ -306,19 +388,32 @@ export function Tickets({ orders, pick, close, error }) {
             const show = fromKey(o.key);
             return (
               <button onClick={() => pick(o)} key={o.ticket}>
-                <img src={art(show.id)} alt="" />
+                <img
+                  width="75"
+                  height="52"
+                  loading="lazy"
+                  decoding="async"
+                  src={art(show.id)}
+                  alt=""
+                />
                 <span>
                   <b>{getEvent(show.id).title}</b>
                   <small>
                     {showDate(show.day)} · {clock(show.time)} · {show.city}
                   </small>
-                  <small>{o.seats.join(", ")}</small>
+                  <small>
+                    {o.seats.join(", ")}{" "}
+                    {o.status && " · " + o.status.replace("_", " ")}
+                  </small>
                 </span>
                 <Ticket size={20} />
               </button>
             );
           })}
         </div>
+      )}
+      {orders && (pageInfo.page > 1 || pageInfo.more) && (
+        <Pagination {...pageInfo} go={go} />
       )}
     </Modal>
   );

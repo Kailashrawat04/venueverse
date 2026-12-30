@@ -1,0 +1,42 @@
+✔ All venues have distinct, finite seat coordinates and prices (241.86811ms)
+✔ Conflicting group is rejected as a whole and release restores availability (426.52359ms)
+✔ Confirmation is idempotent and tickets are scoped to the same visitor (108.626516ms)
+✔ A hold expires at five minutes (26.819978ms)
+✔ Sold, duplicate, invalid, oversized or expired selections are rejected (13.10714ms)
+✔ Bookings remain independent across dates, screens and stadiums (18.175113ms)
+✔ All 144 seat centres pick the same seat as the booking map at three aspect ratios (614.193132ms)
+✔ Every seated camera faces the screen in portrait and landscape (726.227614ms)
+✔ Chair models have distinct profiles, valid triangle indices and finite coordinates (1045.038343ms)
+✔ Each recliner assembly maintains a fixed pivot radius, throughout the stroke (364.666309ms)
+✔ Headrest and footrest clear both recliner platforms, including full extension (288.402376ms)
+✔ Camera flights ease in, lift clear of rows and take the short rotation past 180 degrees (0.791263ms)
+✔ Software fallback renders distinct upright and reclined silhouettes without WebGL (170.265962ms)
+✔ Argon2id setup uses per-credential random salts and rejects short fixtures (1277.226681ms)
+✔ Wankhede Stadium · 32 distinct sample blocks, all seats and camera heights are valid (204.248217ms)
+✔ Wankhede Stadium · venue and booking key round-trip (3.811049ms)
+✔ Arun Jaitley Stadium · 32 distinct sample blocks, all seats and camera heights are valid (21.230321ms)
+✔ Arun Jaitley Stadium · venue and booking key round-trip (0.671025ms)
+✔ Narendra Modi Stadium · 32 distinct sample blocks, all seats and camera heights are valid (15.80588ms)
+✔ Narendra Modi Stadium · venue and booking key round-trip (0.289539ms)
+✔ Profiles retain venue-specific features and separate show IDs (0.5124ms)
+✔ GLB intake keeps clean files for review and fails closed on scanner outage (2.891075ms)
+✔ No external resources, malformed chunks or oversized geometry (0.979451ms)
+✔ Local deployment path · none (7.553297ms)
+✔ Local deployment path · build (32.335664ms)
+✔ Local deployment path · readiness (14.33454ms)
+✔ Local deployment path · api (65.52292ms)
+✔ Local deployment path · recovery (3.412488ms)
+✔ Local deployment path · backup (0.227167ms)
+✔ Local deployment path · scaled (2.960338ms)
+✔ All concert seat centres resolve to their booking block on wide and narrow screens (887.024109ms)
+✔ All 1,584 seated cameras face the performance area (72.635472ms)
+✔ Concert rigs have unique footprints, two mapped displays, aligned buffers and valid indices (463.389999ms)
+✔ Cinema apron and curtains leave the first row and projection surface clear (21.252001ms)
+ℹ tests 34
+ℹ suites 0
+ℹ pass 34
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5297.360251

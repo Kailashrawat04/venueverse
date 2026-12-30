@@ -1,0 +1,144 @@
+name: venueverse
+x-app: &app
+  restart: "on-failure:3"
+  read_only: true
+  init: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  tmpfs: ["/tmp:rw,nosuid,nodev,size=64m,mode=1777"]
+  pids_limit: 160
+  mem_limit: 480m
+  cpus: 1.25
+  logging: &logging
+    driver: json-file
+    options: {max-size: 8m, max-file: "3"}
+  depends_on:
+    db: {condition: service_healthy}
+  healthcheck: &health
+    test: ["CMD-SHELL", "wget -q -T 4 -O - http://127.0.0.1:8080/actuator/health/readiness | grep -q UP"]
+    interval: 10s
+    start_period: 90s
+    retries: 8
+    timeout: 6s
+x-common: &common
+  ORIGIN: https://localhost:8443
+  METRICS_KEY: ${METRICS_KEY:?Run the setup script}
+  EXPORT_TRACES: ${EXPORT_TRACES:-false}
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-http://localhost:4318/v1/traces}
+  TRACE_SAMPLE: ${TRACE_SAMPLE:-0.1}
+services:
+  db:
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    restart: "on-failure:3"
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 640m
+    cpus: 1.5
+    pids_limit: 180
+    logging: *logging
+    environment:
+      POSTGRES_DB: venueverse
+      POSTGRES_USER: bootstrap
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      GATEWAY_PASSWORD: ${GATEWAY_PASSWORD:?}
+      CATALOG_PASSWORD: ${CATALOG_PASSWORD:?}
+      BOOKING_PASSWORD: ${BOOKING_PASSWORD:?}
+      WORKER_PASSWORD: ${WORKER_PASSWORD:?}
+      PAYMENT_PASSWORD: ${PAYMENT_PASSWORD:?}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./infra/init.sh:/docker-entrypoint-initdb.d/01-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U bootstrap -d venueverse"]
+      interval: 5s
+      retries: 30
+  backup:
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+      gateway: {condition: service_healthy}
+    user: "70:70"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 180m
+    cpus: 0.5
+    init: true
+    environment:
+      PGHOST: db
+      PGDATABASE: venueverse
+      PGUSER: bootstrap
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - backups:/var/lib/postgresql/data
+      - ./infra/backup.sh:/backup.sh:ro
+    entrypoint: ["sh","/backup.sh"]
+    healthcheck:
+      test: ["CMD-SHELL","find /var/lib/postgresql/data -name .last-success -mmin -1500 | grep -q success"]
+      interval: 30s
+      start_period: 20s
+      retries: 3
+  redis:
+    <<: *app
+    image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    user: "999:999"
+    command: ["redis-server","--save","","--appendonly","no","--maxmemory","96mb","--maxmemory-policy","noeviction"]
+    mem_limit: 180m
+    healthcheck: {test: ["CMD","redis-cli","ping"], interval: 5s, retries: 20}
+  booking: &booking
+    <<: *app
+    build: {context: ., dockerfile: infra/booking.Dockerfile}
+    environment:
+      <<: *common
+      DB_PASSWORD: ${BOOKING_PASSWORD:?}
+      GATEWAY_KEY: ${GATEWAY_KEY:?}
+      CATALOG_KEY: ${CATALOG_KEY:?}
+      WORKER_KEY: ${WORKER_KEY:?}
+  catalog:
+    <<: *app
+    build: {context: ., dockerfile: infra/catalog.Dockerfile}
+    environment:
+      <<: *common
+      DB_PASSWORD: ${CATALOG_PASSWORD:?}
+      GATEWAY_KEY: ${GATEWAY_KEY:?}
+      CATALOG_KEY: ${CATALOG_KEY:?}
+  payment:
+    <<: *app
+    build: {context: ., dockerfile: infra/payment.Dockerfile}
+    environment:
+      <<: *common
+      DB_PASSWORD: ${PAYMENT_PASSWORD:?}
+      STRIPE_FIXTURE_SECRET: ${STRIPE_FIXTURE_SECRET:?}
+      WORKER_KEY: ${WORKER_KEY:?}
+  worker:
+    <<: *app
+    build: {context: ., dockerfile: infra/worker.Dockerfile}
+    depends_on:
+      booking: {condition: service_healthy}
+      payment: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    environment:
+      <<: *common
+      DB_PASSWORD: ${WORKER_PASSWORD:?}
+      WORKER_KEY: ${WORKER_KEY:?}
+  gateway:
+    <<: *app
+    env_file: .local/staff.env
+    build: {context: ., dockerfile: infra/gateway.Dockerfile}
+    depends_on:
+      catalog: {condition: service_healthy}
+      booking: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      worker: {condition: service_healthy}
+    ports: ["127.0.0.1:8443:8080"]
+    environment:
+      <<: *common
+      DB_PASSWORD: ${GATEWAY_PASSWORD:?}
+      GATEWAY_KEY: ${GATEWAY_KEY:?}
+      TLS_PASSWORD: ${TLS_PASSWORD:?}
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "wget -q --no-check-certificate -T 4 -O - https://127.0.0.1:8080/actuator/health/readiness | grep -q UP"]
+volumes:
+  postgres:
+  backups:

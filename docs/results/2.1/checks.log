@@ -1,0 +1,9 @@
+> venueverse@2.1.0 check
+> tsc --noEmit && node scripts/check.mjs
+
+cinema 144 seat IDs and prices match
+cricket 2304 seat IDs and prices match
+concert 1584 seat IDs and prices match
+✓ 2314 modules transformed.
+Brotli assets (bytes) { before: 1340768, after: 360657 }
+Docker Compose 2.39.1 config validated for default and scale with load profile. No raw staff or scanner PIN in app environments.

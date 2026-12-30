@@ -1,0 +1,17 @@
+PASS Mumbai, Delhi, Ahmedabad 2304 seats each, independent holds, duplicate rejection and release on 101-A1
+PASS Brotli asset round trip, opt-out, secure cookie, trace ID and metrics access
+PASS paged summaries, literal title search, invalid bounds, role and password rejection
+PASS concurrent hold deduplication, key mismatch rejection, inventory change and release
+PASS paged ticket codes, isolation, cancellation and refunds
+PASS unique cinema, cricket and concert snapshots
+Race 409 409 409 200 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 921 ms
+PASS access, admission, origin, CSRF, independent shows and atomic conflict
+PASS signed simulator checkout, idempotency, reissue, scan authorization
+PASS concurrent duplicate scan and cancellation after admission
+PASS complete overlapping group, refund and decline
+PASS smoke
+PASS Mumbai section, seating grid, seat view, controls
+PASS Delhi section, seating grid, seat view, controls
+PASS Ahmedabad section, seating grid, seat view, controls
+PASS narrow viewport, no JS exceptions
+PASS end to end batch

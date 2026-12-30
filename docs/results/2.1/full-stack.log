@@ -1,0 +1,78 @@
+orbit 144 seats, version 1
+tide 144 seats, version 1
+cricket 2304 seats, version 1
+concert 1584 seats, version 1
+Staff identities are generated on first login. Open separate profiles for each buyer.
+PASS Brotli asset round trip, opt-out, secure cookie, trace ID and metrics access
+PASS paged summaries, literal title search, invalid bounds, role and password rejection
+PASS concurrent hold deduplication, key mismatch rejection, inventory change and release
+PASS paged ticket codes, isolation, cancellation and refunds
+PASS unique cinema, cricket and concert snapshots
+Race 409 409 409 409 409 409 409 409 200 409 409 409 409 409 409 409 409 409 409 409 913 ms
+PASS access, admission, origin, CSRF, independent shows and atomic conflict
+PASS signed simulator checkout, idempotency, reissue, scan authorization
+PASS concurrent duplicate scan and cancellation after admission
+PASS complete overlapping group, refund and decline
+PASS operator block and report {
+  paid: 1,
+  revenue: 80000,
+  refunds: 1,
+  pending_refunds: 0,
+  admissions: 1,
+  remaining: 142,
+  held: 0
+}
+PASS smoke
+PASS optimistic operator preview reverted after HTTP 409 on a held seat
+PASS 390px show picker, debounce, skeleton, empty state, filters and selection
+PASS isolated buyers, held seat A7 and alternative suggestions
+PASS restored hold, pending payment reload, QR and refund
+PASS venue tabs, concert stage and mobile width
+PASS logout revoked the open socket (1008)
+{"event":"backup.complete","file":"vv-20261229T115533Z-992.dump"}
+ duplicate_active_sales
+------------------------
+                      0
+(1 row)
+
+ orphan_active_tickets
+-----------------------
+                     0
+(1 row)
+
+ mismatched_sales
+------------------
+                0
+(1 row)
+
+ settlements_without_payment
+-----------------------------
+                           0
+(1 row)
+
+ missing_refunds
+-----------------
+               0
+(1 row)
+
+ pending_events
+----------------
+              0
+(1 row)
+
+  status   | count
+-----------+-------
+ CONFIRMED |     1
+ DECLINED  |     1
+ REFUNDED  |     4
+ RELEASED  |     5
+(4 rows)
+
+ admissions
+------------
+          1
+(1 row)
+
+DO
+Restored into an isolated database in 2 seconds. Snapshot totals matched.
+FINAL checks passed

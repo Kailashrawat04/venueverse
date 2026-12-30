@@ -139,9 +139,12 @@ function Seats({ seats, blocked, chosen, onSeat, cinema, setFocus, kind }) {
     </div>
   );
 }
-function Bowl({ kind, blocked, choose, stage }) {
+function Bowl({ prices, kind, blocked, choose, stage }) {
   const [highlight, set] = useState(null);
-  const blocks = sections(kind);
+  const blocks = sections(kind).map((b) => ({
+    ...b,
+    price: prices?.get(b.seats[0].id) ?? b.price,
+  }));
   const concert = kind === "concert";
   const here = blocks.find((b) => b.number === highlight);
   const count = (b) => b.seats.filter((s) => !blocked.has(s.id)).length;
@@ -298,6 +301,7 @@ function Bowl({ kind, blocked, choose, stage }) {
   );
 }
 export default function SeatMap({
+  prices,
   kind,
   eventId,
   blocked,
@@ -380,7 +384,9 @@ export default function SeatMap({
                   Rows {rows[t.start]}–{rows[t.end - 1]}
                 </p>
               </div>
-              <strong>{money(t.price)}</strong>
+              <strong>
+                {money(prices?.get(rows[t.start] + "1") ?? t.price)}
+              </strong>
             </div>
           ))}
         </Modal>
@@ -409,18 +415,28 @@ export default function SeatMap({
           />
         </Suspense>
       ) : !inSeats ? (
-        <Bowl kind={kind} stage={stage} blocked={blocked} choose={go} />
+        <Bowl
+          prices={prices}
+          kind={kind}
+          stage={stage}
+          blocked={blocked}
+          choose={go}
+        />
       ) : (
         <>
           {block && (
             <div className="blockTitle">
-              {block.band} · {money(block.price)} each
+              {block.band} ·{" "}
+              {money(prices?.get(block.seats[0].id) ?? block.price)} each
             </div>
           )}
           <Seats
             kind={kind}
             {...shared}
-            seats={cinema ? cinemaSeats : block.seats}
+            seats={(cinema ? cinemaSeats : block.seats).map((s) => ({
+              ...s,
+              price: prices?.get(s.id) ?? s.price,
+            }))}
           />
         </>
       )}

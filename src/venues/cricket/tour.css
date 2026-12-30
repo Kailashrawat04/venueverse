@@ -1,0 +1,736 @@
+.cTour {
+  --cPanel: #15161f;
+  --stroke: #ffffff17;
+  --fg: #f3f4fb;
+  --muted: #a8afc4;
+  --lilac: #c3afff;
+  color: var(--fg);
+  position: relative;
+  font-size: 14px;
+  text-align: left;
+  isolation: isolate;
+}
+.cTour button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.cTour button {
+  font-family: inherit;
+  letter-spacing: 0;
+  font-size: inherit;
+  color: inherit;
+}
+.cTour.expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 51;
+  overflow: auto;
+  background: #0c0e17;
+  padding: 18px 24px;
+}
+.cTour.expanded .cStage {
+  height: calc(100dvh - 150px);
+}
+.cTabs,
+.cSwitch,
+.cOver,
+.cMeta,
+.cNote,
+.cNote span,
+.cMeta button,
+.cStats > div,
+.cSum,
+.cLevels > div:first-child,
+.cChosen,
+.cChosen > div,
+.cLegend,
+.cControl .primary,
+.cToggle,
+.cButtons button,
+.cTour .cText,
+.cTabs button,
+.cNote button,
+.cSwitch button,
+.cIcon,
+.cBack {
+  display: flex;
+  align-items: center;
+}
+.cTabs {
+  gap: 8px;
+  margin: 0 0 15px;
+  flex-wrap: wrap;
+}
+.cTabs button {
+  font-weight: 660;
+  background: #14151e;
+  padding: 11px 16px;
+  border-radius: 11px;
+  border: 1px solid var(--stroke);
+  gap: 8px;
+}
+.cTabs small {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 520;
+}
+.cTabs [aria-pressed="true"] {
+  background: #232038;
+  border-color: #9b83ed85;
+}
+.cTabs [aria-pressed="true"] svg {
+  color: var(--venue);
+}
+.cMain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 354px;
+  gap: 16px;
+  align-items: stretch;
+}
+.cStage,
+.cControl {
+  border-radius: 20px;
+  background: var(--cPanel);
+  border: 1px solid var(--stroke);
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+.cStage {
+  min-height: 488px;
+  height: clamp(535px, 63svh, 785px);
+  background: #101b2d;
+}
+.cStage:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    #050914b8 0,
+    #09102400 24%,
+    #07081900 74%,
+    #06081493 100%
+  );
+}
+.cWorld,
+.worldLoading,
+.cMap {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline-offset: -4px;
+  cursor: grab;
+}
+.cWorld:focus-visible {
+  outline: 2px solid var(--lilac);
+  outline-offset: -4px;
+}
+.cMap,
+.worldLoading {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at center, #222b46, #0b101d);
+  cursor: auto;
+}
+.cMap svg {
+  width: 100%;
+  height: 100%;
+  padding: 78px 10px 45px;
+}
+.cMap g {
+  cursor: pointer;
+}
+.cMap g.focus polygon,
+.cMap g:hover polygon {
+  fill: #986eee;
+  stroke: #efdcff;
+  stroke-width: 0.7;
+}
+.cMap g text {
+  pointer-events: none;
+}
+.cOver,
+.cSwitch,
+.cButtons,
+.cHelp,
+.cExit {
+  position: absolute;
+  z-index: 2;
+}
+.cOver {
+  top: 22px;
+  left: 24px;
+  gap: 13px;
+  pointer-events: none;
+  text-shadow: 0 2px 8px #0006;
+}
+.cOver small,
+.cMeta small {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: #e0eaff;
+  font-weight: 700;
+}
+.cOver h2 {
+  font-size: clamp(18px, 1.6vw, 26px);
+  letter-spacing: -0.035em;
+  margin: 4px 0 0;
+}
+.cBack,
+.cIcon,
+.cButtons button {
+  height: 35px;
+  width: 35px;
+  border-radius: 50%;
+  border: 1px solid var(--stroke);
+  pointer-events: auto;
+  justify-content: center;
+  background: #0d1020aa;
+}
+.cSwitch,
+.cButtons,
+.cHelp,
+.cBack,
+.cTip,
+.cExit {
+  backdrop-filter: blur(16px);
+  background: #080d1cc7;
+  border: 1px solid #ffffff29;
+  box-shadow: 0 4px 18px #0002;
+}
+.cSwitch {
+  right: 20px;
+  top: 22px;
+  padding: 4px;
+  border-radius: 12px;
+  font-size: 12px;
+}
+.cSwitch button {
+  height: 30px;
+  padding: 3px 11px;
+  gap: 6px;
+  border-radius: 8px;
+}
+.cSwitch [aria-pressed="true"] {
+  background: #ffffff24;
+}
+.cButtons {
+  bottom: 19px;
+  right: 20px;
+  display: grid;
+  gap: 2px;
+  border-radius: 14px;
+  padding: 3px;
+}
+.cButtons button {
+  background: none;
+  border: 0;
+  border-radius: 10px;
+}
+.cButtons button:hover,
+.cBack:hover,
+.cSwitch button:hover,
+.cIcon:hover {
+  background: #fff2;
+}
+.cHelp,
+.cExit {
+  left: 20px;
+  bottom: 20px;
+  border-radius: 9px;
+  padding: 10px 12px;
+  font-size: 12px;
+  color: #f6f7ff;
+  pointer-events: none;
+}
+.cExit {
+  pointer-events: auto;
+  left: auto;
+  right: 20px;
+}
+.cTip {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  max-width: 196px;
+  line-height: 1.5;
+  padding: 9px 14px;
+  border-radius: 11px;
+  font-size: 12px;
+}
+.cTip span {
+  display: block;
+  color: var(--venue);
+}
+.cControl {
+  display: flex;
+  flex-direction: column;
+  padding: 22px;
+  gap: 17px;
+}
+.cMeta,
+.cLevels > div:first-child,
+.cSum,
+.cStats > div {
+  justify-content: space-between;
+}
+.cMeta small {
+  color: var(--venue);
+}
+.cMeta h2 {
+  margin: 5px 0 0;
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+}
+.cTour .cText {
+  gap: 4px;
+  color: var(--lilac);
+  font-size: 13px;
+}
+.cHint,
+.cNote,
+.cStats span,
+.cSum span,
+.cLegend,
+.cExplain p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.cHint {
+  min-height: 40px;
+  margin: 0;
+}
+.cLevels > div:first-child {
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 9px;
+}
+.cLevels > div > span {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 550;
+}
+.cNumbers {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 5px;
+}
+.cNumbers button,
+.cMatrix button {
+  background: #292b3c;
+  border-radius: 6px;
+  font-size: 11px;
+  padding: 0;
+  min-width: 0;
+  height: 29px;
+  line-height: 1;
+  font-weight: 670;
+  justify-content: center;
+  border: 1px solid transparent;
+}
+.cNumbers button.on,
+.cNumbers button:not(:disabled):hover {
+  background: #7750c0;
+  border-color: #ccb8ff;
+}
+.cMatrix > div {
+  display: grid;
+  grid-template-columns: repeat(13, 1fr);
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  margin-bottom: 6px;
+  font-size: 10px;
+}
+.cMatrix button {
+  height: 22px;
+  border-radius: 6px 6px 4px 4px;
+  background: #7ae9cd;
+  color: #101d2d;
+  font-size: 10px;
+  box-shadow: inset 0 -3px 0 #15244244;
+}
+.cMatrix button:disabled {
+  background: #424356;
+  color: white;
+}
+.cMatrix button:not(:disabled):hover {
+  background: #edd68b;
+}
+.cMatrix button[aria-pressed="true"] {
+  background: #b79afa;
+}
+.cMatrix > span {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-align: center;
+  color: var(--muted);
+  margin-top: 12px;
+}
+.cLegend {
+  justify-content: center;
+  font-size: 11px;
+  gap: 6px;
+}
+.cLegend i {
+  width: 8px;
+  height: 8px;
+  background: #7ae9cd;
+  border-radius: 3px;
+  margin-left: 4px;
+}
+.cLegend i:nth-child(2) {
+  background: #b79afa;
+}
+.cLegend i:nth-child(3) {
+  background: #424356;
+}
+.cStats {
+  display: grid;
+  gap: 12px;
+}
+.cToggle {
+  background: #a880ff14;
+  color: #d9c8ff !important;
+  border: 1px solid #a880ff60;
+  border-radius: 10px;
+  gap: 7px;
+  padding: 11px;
+  font-size: 13px !important;
+  justify-content: center;
+}
+.cFoot {
+  margin-top: auto;
+  border-top: 1px solid var(--stroke);
+  padding-top: 16px;
+}
+.cSum {
+  margin-bottom: 14px;
+}
+.cSum strong {
+  font-size: 21px;
+}
+.cTour .primary {
+  border-radius: 11px;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px;
+  width: 100%;
+  font-weight: 730;
+  background: #8955ec;
+  color: white;
+}
+.cTour .primary:not(:disabled):hover {
+  background: #a680ff;
+}
+.cChosen {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.cChosen > div {
+  border-radius: 8px;
+  color: #efe9ff;
+  background: #423462;
+  padding: 1px 3px;
+}
+.cChosen button {
+  font-size: 12px;
+  padding: 5px 4px;
+}
+.cNote {
+  margin: 12px 0 0;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.cNote span,
+.cNote button {
+  gap: 6px;
+}
+.cNote button {
+  color: var(--lilac);
+}
+.cNote button:last-child {
+  margin-left: auto;
+}
+.cExplain {
+  position: absolute;
+  right: 15px;
+  top: 118px;
+  z-index: 6;
+  padding: 22px;
+  max-width: min(340px, 95%);
+  background: #222432;
+  border-radius: 14px;
+  border: 1px solid var(--stroke);
+  line-height: 1.5;
+  box-shadow: 0 20px 70px #0007;
+}
+.cExplain p {
+  margin-top: 7px;
+}
+.cExplain button {
+  float: right;
+  padding: 4px;
+}
+.realGround .heroText {
+  padding: 22px 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  min-height: 0;
+}
+.realGround h1 .trigger,
+.realGround h1,
+.realGround .film {
+  font-size: clamp(23px, 2.2vw, 35px);
+  margin: 0;
+  padding: 0;
+}
+.realGround .meta,
+.realGround .venueLine,
+.realGround .banner {
+  display: none;
+}
+.realGround .schedule {
+  margin: 0 0 0 auto;
+  gap: 11px;
+}
+.realGround .schedule .trigger,
+.realGround .times button {
+  min-height: 36px;
+  height: 36px;
+  font-size: 13px;
+}
+.realGround + .livebar {
+  margin-top: -11px;
+  margin-bottom: 10px;
+}
+.cContent {
+  margin-top: 5px;
+}
+.cContent ~ .mobileDock {
+  display: none !important;
+}
+@media (max-width: 1200px) {
+  .cMain {
+    grid-template-columns: minmax(0, 1fr) 322px;
+  }
+  .cControl {
+    padding: 16px;
+    gap: 15px;
+  }
+  .cTabs small {
+    display: none;
+  }
+  .cMatrix > div {
+    gap: 3px;
+  }
+  .cOver {
+    left: 14px;
+    top: 16px;
+  }
+  .cSwitch {
+    right: 13px;
+    top: 13px;
+  }
+}
+@media (max-width: 960px) {
+  .cMain {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .cStage {
+    height: clamp(355px, 48svh, 570px);
+    min-height: 0;
+  }
+  .cControl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 18px;
+  }
+  .cFoot,
+  .cHint,
+  .cMeta,
+  .cLegend,
+  .cStats,
+  .cToggle,
+  .cMatrix {
+    grid-column: 1/-1;
+  }
+  .cStats {
+    grid-template-columns: 1fr 1fr;
+    gap: 7px 22px;
+  }
+  .cHint {
+    min-height: 20px;
+  }
+  .cMatrix {
+    width: min(430px, 100%);
+    margin: auto;
+  }
+  .cTour.expanded {
+    padding: 12px;
+  }
+  .cTour.expanded .cStage {
+    height: 70svh;
+  }
+}
+@media (max-width: 710px) {
+  .realGround .heroText {
+    padding: 16px 0;
+  }
+  .realGround .schedule {
+    margin: 0;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .realGround .schedule .times {
+    display: flex;
+    width: auto;
+    margin: 0;
+  }
+  .realGround .schedule .times button {
+    padding: 0 10px;
+    min-width: 0;
+    font-size: 12px;
+  }
+  .realGround .schedule .divider {
+    display: none;
+  }
+  .cControl {
+    display: flex;
+  }
+  .cTabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 5px;
+    margin-bottom: 11px;
+  }
+  .cTabs button {
+    font-size: 12px;
+    min-width: 0;
+    padding: 10px 3px;
+    gap: 3px;
+    justify-content: center;
+  }
+  .cTabs button svg {
+    display: none;
+  }
+  .cStage {
+    height: clamp(307px, 44svh, 400px);
+  }
+  .cOver {
+    left: 13px;
+    top: 14px;
+  }
+  .cOver small {
+    font-size: 8px;
+  }
+  .cOver h2 {
+    font-size: 15px;
+    max-width: 43vw;
+    line-height: 1.2;
+  }
+  .cBack {
+    width: 28px;
+    height: 28px;
+  }
+  .cOver {
+    gap: 7px;
+  }
+  .cSwitch {
+    top: 11px;
+    right: 9px;
+  }
+  .cSwitch button {
+    padding: 2px 7px;
+    height: 27px;
+    font-size: 11px;
+  }
+  .cHelp {
+    font-size: 10px;
+    left: 10px;
+    bottom: 10px;
+    padding: 8px 9px;
+  }
+  .cButtons {
+    bottom: 9px;
+    right: 8px;
+    gap: 0;
+    grid-auto-flow: column;
+  }
+  .cHelp {
+    max-width: calc(100% - 156px);
+    line-height: 1.3;
+  }
+  .cButtons button {
+    width: 29px;
+    height: 29px;
+  }
+  .cMatrix > div {
+    gap: 3px;
+  }
+  .cNote {
+    gap: 8px 14px;
+  }
+  .cNote button:last-child {
+    margin-left: 0;
+  }
+  .cContent ~ footer {
+    padding-bottom: 25px;
+  }
+  .cExplain {
+    top: auto;
+    bottom: 72px;
+    right: 6px;
+  }
+  .cTour.expanded .cStage {
+    height: 60svh;
+  }
+  .cStage,
+  .cControl {
+    border-radius: 15px;
+  }
+  .cMeta h2 {
+    font-size: 20px;
+  }
+}
+@media (max-width: 380px) {
+  .cControl {
+    padding: 12px;
+  }
+  .cNumbers {
+    gap: 4px;
+  }
+  .cMatrix > div {
+    gap: 2px;
+  }
+  .cOver h2 {
+    font-size: 13px;
+    max-width: 36vw;
+  }
+  .cSwitch button svg {
+    display: none;
+  }
+  .realGround .schedule {
+    gap: 6px;
+  }
+  .realGround .schedule .times button {
+    padding: 0 7px;
+  }
+  .cMeta h2 {
+    font-size: 18px;
+  }
+}

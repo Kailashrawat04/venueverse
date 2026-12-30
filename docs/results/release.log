@@ -1,0 +1,79 @@
+Fresh extraction of application revision 26c6b11 on 27 December 2026
+PASS archive extraction, local environment generation and npm ci
+PASS Docker Compose 2.39.1 local and scale configuration validation (no engine)
+cinema 144 seat IDs and prices match
+cricket 2304 seat IDs and prices match
+concert 1584 seat IDs and prices match
+ℹ tests 19
+ℹ pass 19
+ℹ fail 0
+stack.log:✓ built in 16.75s
+legacy.log:✓ built in 25.18s
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+Two booking JVMs, separate fresh PostgreSQL and Redis
+orbit 144 seats, version 1
+tide 144 seats, version 1
+cricket 2304 seats, version 1
+concert 1584 seats, version 1
+Staff identities are generated on first login. Open separate profiles for each buyer.
+PASS unique cinema, cricket and concert snapshots
+Race 409 409 409 409 409 409 409 200 409 409 409 409 409 409 409 409 409 409 409 409 536 ms
+PASS access, admission, origin, CSRF, independent shows and atomic conflict
+PASS signed simulator checkout, idempotency, reissue, scan authorization
+PASS concurrent duplicate scan and cancellation after admission
+PASS complete overlapping group, refund and decline
+PASS operator block and report {
+  paid: 1,
+  revenue: 130000,
+  refunds: 1,
+  pending_refunds: 0,
+  admissions: 1,
+  remaining: 142,
+  held: 0
+}
+PASS smoke
+ duplicate_active_sales 
+------------------------
+                      0
+(1 row)
+
+ orphan_active_tickets 
+-----------------------
+                     0
+(1 row)
+
+ mismatched_sales 
+------------------
+                0
+(1 row)
+
+ settlements_without_payment 
+-----------------------------
+                           0
+(1 row)
+
+ missing_refunds 
+-----------------
+               0
+(1 row)
+
+ pending_events 
+----------------
+              0
+(1 row)
+
+  status   | count 
+-----------+-------
+ CONFIRMED |     1
+ DECLINED  |     1
+ REFUNDED  |     1
+ RELEASED  |     3
+(4 rows)
+
+ admissions 
+------------
+          1
+(1 row)
+
+DO

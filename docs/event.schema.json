@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Private worker event",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "showId": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "HELD",
+        "RELEASED",
+        "CHARGE",
+        "REFUND",
+        "ISSUED",
+        "EXPIRED",
+        "ADMIN",
+        "RETURNED",
+        "FAILED",
+        "PAID",
+        "DECLINED",
+        "REFUNDED"
+      ]
+    },
+    "ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "trace": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "id",
+    "showId",
+    "version",
+    "kind",
+    "ref",
+    "trace",
+    "payload"
+  ],
+  "additionalProperties": false
+}

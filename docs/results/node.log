@@ -1,0 +1,32 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> venueverse@2.0.0 test
+> node --test
+
+✔ All venues have distinct, finite seat coordinates and prices (171.479905ms)
+✔ Conflicting group is rejected as a whole and release restores availability (112.11428ms)
+✔ Confirmation is idempotent and tickets are scoped to the same visitor (80.516328ms)
+✔ A hold expires at five minutes (16.913923ms)
+✔ Sold, duplicate, invalid, oversized or expired selections are rejected (35.184546ms)
+✔ Bookings remain independent across dates, screens and stadiums (44.99142ms)
+✔ All 144 seat centres pick the same seat as the booking map at three aspect ratios (198.564648ms)
+✔ Every seated camera faces the screen in portrait and landscape (149.498895ms)
+✔ Chair models have distinct profiles, valid triangle indices and finite coordinates (1104.961882ms)
+✔ Each recliner assembly maintains a fixed pivot radius, throughout the stroke (414.338973ms)
+✔ Headrest and footrest clear both recliner platforms, including full extension (137.060573ms)
+✔ Camera flights ease in, lift clear of rows and take the short rotation past 180 degrees (0.521025ms)
+✔ Software fallback renders distinct upright and reclined silhouettes without WebGL (149.477005ms)
+✔ GLB intake keeps clean files for review and fails closed on scanner outage (137.025784ms)
+✔ No external resources, malformed chunks or oversized geometry (13.773109ms)
+✔ All concert seat centres resolve to their booking block on wide and narrow screens (278.581258ms)
+✔ All 1,584 seated cameras face the performance area (154.509378ms)
+✔ Concert rigs have unique footprints, two mapped displays, aligned buffers and valid indices (1267.025981ms)
+✔ Cinema apron and curtains leave the first row and projection surface clear (51.543315ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4796.791476

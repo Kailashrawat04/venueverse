@@ -1,0 +1,4 @@
+create table if not exists attempts(ref text primary key, show_id text not null,actor text not null,amount int not null, currency text not null, mode text not null, trace text not null, version bigint not null,status text default 'PENDING', due timestamptz not null);
+create table if not exists receipts(id text primary key,ref text not null references attempts,at timestamptz default now());
+create table if not exists refunds(ref text primary key references attempts,created timestamptz default now());
+create table if not exists outbox(id text primary key,show_id text not null,version bigint,kind text not null,ref text not null,trace text not null,payload text not null,created timestamptz default now(),sent boolean default false,tries int default 0,due timestamptz default now(),unique(kind,ref));

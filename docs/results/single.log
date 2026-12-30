@@ -1,0 +1,16 @@
+PASS unique cinema, cricket and concert snapshots
+Race 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 200 409 422 ms
+PASS access, admission, origin, CSRF, independent shows and atomic conflict
+PASS signed simulator checkout, idempotency, reissue, scan authorization
+PASS concurrent duplicate scan and cancellation after admission
+PASS complete overlapping group, refund and decline
+PASS operator block and report {
+  paid: 1,
+  revenue: 80000,
+  refunds: 1,
+  pending_refunds: 0,
+  admissions: 1,
+  remaining: 142,
+  held: 0
+}
+PASS smoke

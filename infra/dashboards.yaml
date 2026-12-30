@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: VenueVerse
+    type: file
+    options:
+      path: /etc/venueverse/dashboards

@@ -1,0 +1,22 @@
+groups:
+  - name: venueverse
+    rules:
+      - record: vv:api_p95_seconds:5m
+        expr: histogram_quantile(0.95, sum by (le,route) (rate(vv_api_latency_seconds_bucket[5m])))
+      - alert: VenueVerseSlowSeatMap
+        expr: vv:api_p95_seconds:5m{route="inventory"} > 0.30
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Seat map p95 has exceeded 300 ms for five minutes
+      - alert: VenueVerseSlowHolds
+        expr: vv:api_p95_seconds:5m{route="holds"} > 0.75
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Hold p95 has exceeded 750 ms for five minutes
+      - alert: VenueVerseGatewayUnavailable
+        expr: up{job="gateway"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: Gateway scrape failed for a minute}
