@@ -1,0 +1,28 @@
+# Combine with the base file and a dedicated -p name per environment.
+# Leave the loopback binding in place. Use a private proxy or tunnel as ingress.
+services:
+  gateway:
+    env_file: !reset []
+    environment:
+      VV_ENV: ${VV_ENV:?Set testing or production}
+      ORIGIN: ${VV_ORIGIN:?Set the external HTTPS origin}
+      SECURITY_ALERT_EMAIL: ${SECURITY_ALERT_EMAIL:?Set the operations inbox}
+      RESEND_API_KEY: ${RESEND_API_KEY:?Set the email credential}
+      MAIL_FROM: ${MAIL_FROM:?Set the verified sender}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:?Set the public widget key}
+      TURNSTILE_SECRET: ${TURNSTILE_SECRET:?Set the Turnstile secret}
+    volumes:
+      - ${VV_TLS_PATH:?Set an absolute path to the TLS keystore}:/run/secrets/vv.p12:ro
+  payment:
+    environment:
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:?Set the Stripe credential}
+  db:
+    volumes:
+      - postgres:/var/lib/postgresql/data
+volumes:
+  postgres:
+    external: true
+    name: ${VV_PG_VOLUME:?Use a dedicated encrypted PostgreSQL volume}
+  backups:
+    external: true
+    name: ${VV_BACKUP_VOLUME:?Use a separate encrypted backup volume}
