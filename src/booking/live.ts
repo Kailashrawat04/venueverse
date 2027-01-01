@@ -1,6 +1,9 @@
+import { useSyncExternalStore } from "react";
 export const live = import.meta.env.MODE === "stack";
 export type Session = {
   role: string;
+  email: string;
+  remainingMs: number;
   csrf: string;
   admission: string;
   assignment: string;
@@ -38,6 +41,38 @@ export type Inventory = {
 let session: Session | undefined;
 let pending: Promise<Session> | undefined;
 let renewed = 0;
+let timer: number | undefined;
+const observers = new Set<() => void>();
+const channel =
+  live && typeof BroadcastChannel !== "undefined"
+    ? new BroadcastChannel("vv-session")
+    : null;
+function clearPrivateState() {
+  sessionStorage.removeItem("vv:last");
+  location.reload();
+}
+if (channel) channel.onmessage = clearPrivateState;
+if (live)
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) clearPrivateState();
+  });
+function observe(fn: () => void) {
+  observers.add(fn);
+  return () => {
+    observers.delete(fn);
+  };
+}
+export function useIdentity() {
+  return useSyncExternalStore(observe, () => session);
+}
+function remember(next: Session) {
+  session = next;
+  renewed = Date.now();
+  clearTimeout(timer);
+  if (next.role !== "guest")
+    timer = window.setTimeout(clearPrivateState, next.remainingMs);
+  observers.forEach((fn) => fn());
+}
 export const asShow = (key: string) => key.replaceAll("/", "~");
 export async function account(force = false) {
   if (!force && session && Date.now() - renewed < 140000) return session;
@@ -49,8 +84,9 @@ export async function account(force = false) {
       .then(async (r) => {
         if (!r.ok) throw Error("Admissions paused. Please retry shortly.");
         const next = (await r.json()) as Session;
-        session = next;
-        renewed = Date.now();
+        if (session && session.role !== "guest" && session.csrf !== next.csrf)
+          clearPrivateState();
+        remember(next);
         return next;
       })
       .finally(() => {
@@ -64,6 +100,7 @@ export async function api<T = Order>(
   method = data ? "POST" : "GET",
   signal?: AbortSignal,
   idempotencyKey?: string,
+  challenge?: string,
 ): Promise<T> {
   const auth = await account();
   const r = await fetch("/api/" + path, {
@@ -72,6 +109,7 @@ export async function api<T = Order>(
     headers: {
       "Content-Type": "application/json",
       ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+      ...(challenge ? { "X-Challenge": challenge } : {}),
       "X-CSRF": auth.csrf,
       "X-Admission": auth.admission,
     },
@@ -81,12 +119,23 @@ export async function api<T = Order>(
   });
   const result = await r.json().catch(() => null);
   if (!r.ok || !result) {
-    if (r.status === 401) session = undefined;
+    if (
+      r.status === 401 &&
+      !path.startsWith("auth/") &&
+      !path.startsWith("security/")
+    ) {
+      if (auth.role !== "guest") clearPrivateState();
+      else session = undefined;
+    }
     throw Error(result?.error || "Connection interrupted. Please retry.");
   }
-  if (path === "session") {
-    session = result;
-    renewed = Date.now();
+  if (result.csrf || result.signedOut) {
+    sessionStorage.removeItem("vv:last");
+    channel?.postMessage("changed");
+    if (result.signedOut) {
+      if (path === "auth/password") sessionStorage.setItem("vv:changed", "yes");
+      clearPrivateState();
+    } else remember(result);
   }
   return result;
 }
