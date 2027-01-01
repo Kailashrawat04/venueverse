@@ -21,7 +21,7 @@ The centre strip is fixed in each model. The local south end is +Z. This convent
 
 ## Try the seats
 
-Open the supplied **VenueVerse-Stadiums.html** in a WebGL 2 desktop browser. Pick a city, drag over the stadium to rotate it, then click a stand. Hovering shows a price and open seat count. Select a mint chair or its number in the grid. The first click opens its view and adds it to your selection, up to eight seats. Drag to look around. Use the back arrow to compare another seat. A local five-minute hold lasts only in that page. Release it to change stadium. The full app uses its existing booking workflow.
+Open the supplied **VenueVerse-Tour.html** in a WebGL 2 desktop browser. Select **Cricket**. Pick a city, drag over the stadium to rotate it, then click a stand. Hovering shows a price and open seat count. Select a mint chair or its number in the grid. The first click opens its view and adds it to your selection, up to eight seats. Drag to look around. Use the back arrow to compare another seat. A local five-minute hold lasts only in that page. Release it to change stadium. The full app uses its existing booking workflow.
 
 The map and numbered buttons work with a keyboard. On a focused stadium canvas use arrows to orbit the stadium or look around from a seat, + and - to zoom and 0 to reset. Escape exits expanded view. Reduced motion skips camera interpolation. If WebGL fails, the map and seat list remain usable.
 
