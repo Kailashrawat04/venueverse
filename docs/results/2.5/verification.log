@@ -1,0 +1,56 @@
+Authentication
+PASS guest browsing, 7 protected customer endpoints and staff role separation
+PASS validation, duplicate registration, generic login failure, cookie and CSRF rotation
+PASS ownership checks, logout invalidation and persistent ticket history on a second device
+PASS current password required, all sessions revoked, new password accepted, ticket retained
+PASS per-identity login rate limit
+
+Extended data services
+PASS MongoDB event metadata, Elasticsearch typo search, filters and no matches
+PASS Redis hold across devices, owner separation, latest hold and release
+PASS operator-only sales, paid and refunded totals in paise, no private fields
+
+Browser features
+PASS misspelled search from Shows
+PASS second browser resumed and released the original hold
+PASS 30-day operator report and city filter
+
+20 authenticated customers and staff
+PASS unique cinema, cricket and concert snapshots
+Race 200 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 2531 ms
+PASS access, admission, origin, CSRF, independent shows and atomic conflict
+PASS signed simulator checkout, idempotency, reissue, scan authorization
+PASS concurrent duplicate scan and cancellation after admission
+PASS complete overlapping group, refund and decline
+PASS operator block and report {
+PASS smoke
+
+API integration
+PASS Brotli asset round trip, opt-out, secure cookie, trace ID and metrics access
+PASS paged summaries, literal title search, invalid bounds, role and password rejection
+PASS concurrent hold deduplication, key mismatch rejection, inventory change and release
+PASS paged ticket codes, isolation, cancellation and refunds
+
+Database permissions
+psql:qa/isolation.sql:39: NOTICE:  PASS 5 runtime roles, 20 cross-schema boundaries, account, order, backup and audit restrictions
+
+PostgreSQL restore
+Restored into an isolated database in 2 seconds. Snapshot totals matched.
+
+MongoDB and Elasticsearch stopped
+PASS exact search and live availability while both MongoDB and Elasticsearch are offline
+
+Transactions during the outage
+PASS Redis hold across devices, owner separation, latest hold and release
+PASS operator-only sales, paid and refunded totals in paise, no private fields
+
+Lighter profile
+PASS Redis hold across devices, owner separation, latest hold and release
+PASS operator-only sales, paid and refunded totals in paise, no private fields
+
+Lighter profile authentication
+PASS guest browsing, 7 protected customer endpoints and staff role separation
+PASS validation, duplicate registration, generic login failure, cookie and CSRF rotation
+PASS ownership checks, logout invalidation and persistent ticket history on a second device
+PASS current password required, all sessions revoked, new password accepted, ticket retained
+PASS per-identity login rate limit
