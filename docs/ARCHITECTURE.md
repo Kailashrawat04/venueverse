@@ -1,5 +1,7 @@
 # Who owns the booking?
 
+The [2.5 data guide](DATA.md) describes the optional MongoDB catalogue, Elasticsearch index, Redis session and cart keys, and daily BigQuery snapshots.
+
 The existing JavaScript renderer supplies the camera geometry. React uses TypeScript for the live transport, suggested seats and staff interface. scripts/venue-data.mjs exports the original IDs, bands, paise and demo accessibility flags from the same layout definitions. The server looks up prices in that inventory. A buyer cannot set a price.
 
 ## Process boundaries
@@ -20,11 +22,13 @@ flowchart TD
   F -. Optional .-> J[Kafka]
 ```
 
+The migration job applies schema changes as a separate database administrator. Five non-login owners retain table ownership. Runtime roles have restricted data privileges. See [database permissions](SECURITY.md).
+
 The Java build produces one JAR. UNIT selects a separate Spring process and schema. This keeps dependencies consistent across five deployable images. In the small profile they share one PostgreSQL server. Each login owns only its schema. Schema startup scripts are repeatable initial DDL, not an automated upgrade system. Start the first booking process before scaling. Gateway sessions and the two replicas share durable state. Redis holds admission passes, quotas, show version hints and short-lived public inventory. The UI refetches snapshots after a version message or reconnect and polls every seven seconds while the map is active.
 
 | Unit | Owns | Reason for separating it |
 | --- | --- | --- |
-| Gateway | Session cookie, CSRF, quotas, trace IDs, role changes, WebSocket | Keeps external traffic away from service ports. |
+| Gateway | Customer accounts, Argon2id, session cookie, CSRF, quotas, trace IDs, role changes, WebSocket | Keeps external traffic away from service ports. |
 | Catalog | Allowed venue schedule, snapshots and pricing by show | The first valid request materializes the inventory. Only prepared shows appear in the active list. |
 | Booking | Inventory, orders, QR codes, scans, inbox, outbox | One database transaction decides ownership for a group. |
 | Payment | Simulated attempts, Stripe-format receipts, refunds | Retries can run without locking a seat or collecting card details. |
