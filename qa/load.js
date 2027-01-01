@@ -75,6 +75,17 @@ export default function () {
       sleep(2);
       return;
     }
+    if (auth.role === "guest") {
+      headers["X-CSRF"] = auth.csrf;
+      auth = call("POST", "auth/signup", {
+        email: crypto.randomUUID() + "@example.test",
+        password: crypto.randomUUID(),
+      });
+      if (!auth) {
+        sleep(4);
+        return;
+      }
+    }
     last = Date.now();
     headers["X-CSRF"] = auth.csrf;
     headers["X-Admission"] = auth.admission;
