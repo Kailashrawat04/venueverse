@@ -49,7 +49,20 @@ class Guard extends OncePerRequestFilter {
     if (path.matches("/api/shows/[^/]+/seats")) return "inventory";
     String[] parts = path.split("/");
     if (parts.length > 2
-        && Set.of("session", "bookings", "checkout", "shows", "operator", "holds", "scans")
+        && Set.of(
+                "cart",
+                "sales",
+                "auth",
+                "security",
+                "queue",
+                "refunds",
+                "session",
+                "bookings",
+                "checkout",
+                "shows",
+                "operator",
+                "holds",
+                "scans")
             .contains(parts[2])) return parts[2];
     return "other";
   }
@@ -63,10 +76,14 @@ class Guard extends OncePerRequestFilter {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader(
         "Content-Security-Policy",
-        "default-src 'self'; script-src 'self'; font-src 'self' data:; style-src 'self'"
-            + " 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' "
+        "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src"
+            + " https://challenges.cloudflare.com; font-src 'self' data:; style-src 'self'"
+            + " 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'"
+            + " https://challenges.cloudflare.com "
             + System.getenv("ORIGIN").replace("https:", "wss:")
             + "; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'");
+    if ("production".equals(System.getenv("VV_ENV")))
+      res.setHeader("Strict-Transport-Security", "max-age=31536000");
     if (req.getContentLengthLong() > 65536 || req.getHeader("Transfer-Encoding") != null) {
       res.setStatus(413);
       return;
@@ -79,9 +96,11 @@ class Guard extends OncePerRequestFilter {
       String key =
           path.startsWith("/actuator")
               ? "METRICS_KEY"
-              : path.startsWith("/v/")
-                  ? "GATEWAY_KEY"
-                  : path.equals("/snapshot") ? "CATALOG_KEY" : "WORKER_KEY";
+              : (path.equals("/sales") || path.equals("/checkout-url"))
+                  ? "REPORT_KEY"
+                  : path.startsWith("/v/")
+                      ? "GATEWAY_KEY"
+                      : path.equals("/snapshot") ? "CATALOG_KEY" : "WORKER_KEY";
       String expect = System.getenv(key);
       if (expect == null || expect.length() < 16 || !expect.equals(req.getHeader("X-Service"))) {
         res.setStatus(403);
@@ -270,7 +289,12 @@ abstract class Core {
             HttpRequest.newBuilder(URI.create(host + path))
                 .timeout(Duration.ofNanos(left))
                 .header("Content-Type", "application/json")
-                .header("X-Service", System.getenv(System.getenv("UNIT").toUpperCase() + "_KEY"))
+                .header(
+                    "X-Service",
+                    System.getenv(
+                        (path.equals("/sales") || path.equals("/checkout-url"))
+                            ? "REPORT_KEY"
+                            : System.getenv("UNIT").toUpperCase() + "_KEY"))
                 .POST(HttpRequest.BodyPublishers.ofString(payload));
         propagation.inject(span.context(), builder, (b, k, v) -> b.header(k, v));
         var result = client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
