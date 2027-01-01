@@ -36,7 +36,7 @@ const html =
   "<!--\n" +
   licenses +
   "\n-->" +
-  '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VenueVerse · Indian cricket grounds</title><style>' +
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VenueVerse · Cinema, concerts and cricket</title><style>' +
   css +
   '@font-face{font-family:"Manrope Variable";font-weight:200 800;src:url(data:font/woff2;base64,' +
   font +
@@ -44,5 +44,5 @@ const html =
   js +
   "</script></body></html>";
 mkdirSync("dist/tour", { recursive: true });
-writeFileSync("dist/tour/VenueVerse-Stadiums.html", html);
-console.log("Offline stadiums built", html.length, "bytes");
+writeFileSync("dist/tour/VenueVerse-Tour.html", html);
+console.log("Offline tour built", html.length, "bytes");
