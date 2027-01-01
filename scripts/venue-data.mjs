@@ -11,8 +11,7 @@ for (const e of events) {
     accessible: s.r === 0 && [0, e.kind === "cinema" ? 15 : 11].includes(s.c),
   }));
   schedule[e.id] = {
-    title: e.title,
-    kind: e.kind,
+    ...e,
     times: Array.from({ length: e.kind === "cinema" ? 4 : 1 }, (_, i) =>
       showTimes(e, i),
     ),
