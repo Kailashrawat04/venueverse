@@ -21,3 +21,6 @@ alter table orders add column if not exists hold_key text;
 create unique index if not exists one_hold_request on orders(actor,hold_key) where hold_key is not null;
 create index if not exists active_codes on tickets(order_id,seat) where not revoked;
 create index if not exists upcoming_shows on shows(starts,id);
+
+alter table orders add column if not exists review text check(review in ('PENDING','APPROVED','DECLINED'));
+create index if not exists open_reviews on orders(created) where review='PENDING';
