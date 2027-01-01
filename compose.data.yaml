@@ -1,0 +1,77 @@
+# Optional local catalogue and search. No database ports are published.
+services:
+  mongo:
+    image: mongo:7.0.28
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: bootstrap
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ADMIN_PASSWORD:?Run setup}
+      MONGO_PASSWORD: ${MONGO_PASSWORD:?Run setup}
+    command: ["mongod","--wiredTigerCacheSizeGB","0.25","--nounixsocket"]
+    restart: "on-failure:3"
+    networks: [discovery]
+    mem_limit: 768m
+    volumes:
+      - mongo_events:/data/db
+      - ./infra/mongo-init.js:/docker-entrypoint-initdb.d/01-events.js:ro
+    healthcheck:
+      test: ["CMD-SHELL","mongosh --quiet --host 127.0.0.1 --eval 'db.getSiblingDB(\"venueverse\").auth(\"vv_catalog\",process.env.MONGO_PASSWORD);quit(db.getSiblingDB(\"venueverse\").runCommand({find:\"events\",limit:1}).ok===1?0:1)'"]
+      interval: 15s
+      timeout: 12s
+      retries: 15
+  search:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.4
+    environment:
+      discovery.type: single-node
+      node.store.allow_mmap: "false"
+      xpack.ml.enabled: "false"
+      xpack.security.enabled: "true"
+      xpack.security.autoconfiguration.enabled: "false"
+      xpack.security.http.ssl.enabled: "false"
+      ingest.geoip.downloader.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m -XX:ActiveProcessorCount=2
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD:?Run setup}
+    networks: [discovery]
+    mem_limit: 1536m
+    restart: "on-failure:3"
+    volumes:
+      - search_events:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL","curl -fsS -u \"elastic:$$ELASTIC_PASSWORD\" 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null"]
+      interval: 12s
+      timeout: 9s
+      retries: 20
+      start_period: 45s
+  search-init:
+    image: curlimages/curl:8.17.0
+    networks: [discovery]
+    restart: "no"
+    depends_on:
+      search: {condition: service_healthy}
+    read_only: true
+    cap_drop: [ALL]
+    environment:
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD:?}
+      SEARCH_PASSWORD: ${SEARCH_PASSWORD:?}
+    volumes:
+      - ./infra/search-init.sh:/init.sh:ro
+    entrypoint: ["sh","/init.sh"]
+  catalog:
+    networks: [default, storage, discovery]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      mongo: {condition: service_healthy}
+      search-init: {condition: service_completed_successfully}
+    environment:
+      VV_DATA_STACK: "true"
+      MONGO_HOST: mongo:27017
+      MONGO_PASSWORD: ${MONGO_PASSWORD:?}
+      SEARCH_URL: http://search:9200
+      SEARCH_PASSWORD: ${SEARCH_PASSWORD:?}
+  gateway:
+    environment:
+      VV_DATA_STACK: "true"
+networks:
+  discovery: {internal: true}
+volumes:
+  mongo_events:
+  search_events:
