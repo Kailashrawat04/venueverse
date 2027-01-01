@@ -1,0 +1,8 @@
+PASS Mumbai, Delhi, Ahmedabad 2304 seats each, independent holds, duplicate rejection and release on 101-A1
+PASS live Liberty Cinema inventory, seat view, hold and release
+PASS live PVR Priya IMAX inventory, seat view, hold and release
+PASS live Science City IMAX inventory, seat view, hold and release
+PASS live NMACC Grand Theatre inventory, seat view, hold and release
+PASS live Jawaharlal Nehru Stadium inventory, seat view, hold and release
+PASS live Narendra Modi Stadium inventory, seat view, hold and release
+PASS mobile widths and no API or JavaScript errors
