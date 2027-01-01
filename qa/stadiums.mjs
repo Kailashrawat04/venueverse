@@ -10,7 +10,8 @@ await mkdir(dir, { recursive: true });
 const server = process.env.ORIGIN;
 const url = server
   ? server + "/?stadium=Mumbai"
-  : pathToFileURL(resolve("dist/tour/VenueVerse-Stadiums.html")).href;
+  : pathToFileURL(resolve("dist/tour/VenueVerse-Tour.html")).href +
+    "?stadium=Mumbai";
 if (server && !/^https?:\/\/(localhost|127\.0\.0\.1):\d+$/.test(server))
   throw new Error("Use a local test server");
 const browser = await chromium.launch({
