@@ -1,10 +1,14 @@
 import * as T from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { blockView, focalPoint } from "../halls/profiles.js";
+import { createHall } from "../halls/model.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { createModel } from "./model.js";
 import { eye, cameraAt, STEP } from "./grounds.js";
 const v = (p) => new T.Vector3(...p);
 const limit = T.MathUtils.clamp;
-function seatsFor(layout) {
+function seatsFor(layout, g) {
+  const cinema = g.kind === "cinema";
   const box = (w, h, d, x, y, z, tilt = 0) =>
     new T.BoxGeometry(w, h, d).rotateX(tilt).translate(x, y, z);
   const back = new T.Shape();
@@ -34,29 +38,47 @@ function seatsFor(layout) {
     layout.forEach((s, i) => {
       dummy.position.set(s.x, s.y, s.z);
       dummy.rotation.set(0, s.angle, 0);
+      if (cinema) dummy.scale.set(g.width, 1, 1);
       dummy.updateMatrix();
       obj.setMatrixAt(i, dummy.matrix);
     });
     obj.computeBoundingSphere();
     return obj;
   };
+  const pad = (w, h, d, y, z, t = 0) =>
+    new RoundedBoxGeometry(w, h, d, 2, 0.065).rotateX(t).translate(0, y, z);
   const seat = make(
-    [shell, box(0.47, 0.088, 0.452, 0, 0.405, -0.025, 0.055)],
+    cinema
+      ? [
+          pad(0.84, 0.84, 0.19, 0.72, 0.25, 0.095),
+          pad(0.79, 0.19, 0.69, 0.42, -0.076),
+          pad(0.68, 0.235, 0.17, 1.025, 0.15, 0.095),
+        ]
+      : [shell, box(0.47, 0.088, 0.452, 0, 0.405, -0.025, 0.055)],
     new T.MeshStandardMaterial({ roughness: 0.62, metalness: 0.04 }),
   );
   const support = make(
-    [
-      box(0.12, 0.4, 0.13, 0, 0.19, 0.11),
-      box(0.34, 0.04, 0.23, 0, 0.03, 0.11),
-      box(0.042, 0.055, 0.34, 0.259, 0.592, 0.005),
-      box(0.042, 0.21, 0.052, 0.259, 0.492, 0.13),
-    ],
+    cinema
+      ? [
+          box(0.77, 0.35, 0.67, 0, 0.184, 0),
+          ...[-1, 1].map((sign) =>
+            box(0.095, 0.29, 0.81, sign * 0.443, 0.48, 0),
+          ),
+        ]
+      : [
+          box(0.12, 0.4, 0.13, 0, 0.19, 0.11),
+          box(0.34, 0.04, 0.23, 0, 0.03, 0.11),
+          box(0.042, 0.055, 0.34, 0.259, 0.592, 0.005),
+          box(0.042, 0.21, 0.052, 0.259, 0.492, 0.13),
+        ],
     new T.MeshLambertMaterial({ color: "#2a3342" }),
   );
   seat.name = "Individual sample seats";
   support.name = "Pedestals and arm rests";
   const targets = make(
-    [box(0.551, 0.922, 0.61, 0, 0.47, 0.015)],
+    cinema
+      ? [box(0.97, 1.06, 0.75, 0, 0.55, 0)]
+      : [box(0.551, 0.922, 0.61, 0, 0.47, 0.015)],
     new T.MeshBasicMaterial(),
   );
   targets.visible = false;
@@ -80,7 +102,18 @@ function seatsFor(layout) {
   });
   return { seat, support, targets, far, close };
 }
-export function launch(canvas, g, layout, handlers) {
+export function launch(
+  canvas,
+  g,
+  layout,
+  handlers,
+  stage = "arena",
+  title = "Beyond Orbit",
+) {
+  const cinema = g.kind === "cinema",
+    concert = g.kind === "concert",
+    theatre = g.style === "theatre",
+    startAngle = cinema ? 0.19 : theatre ? 0.12 : 0.42;
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
@@ -90,17 +123,27 @@ export function launch(canvas, g, layout, handlers) {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.55));
   const camera = new T.PerspectiveCamera(52, 1, 0.07, 1400);
   const scene = new T.Scene();
-  const { root, stadium, blockSurfaces } = createModel(g);
-  const { seat, support, targets, far, close } = seatsFor(layout);
+  const { root, stadium, blockSurfaces, roof } = g.kind
+    ? createHall(g, stage, title)
+    : createModel(g);
+  const { seat, support, targets, far, close } = seatsFor(layout, g);
   const hemi = new T.HemisphereLight(0xe1edff, 0xa5b4d8, 1.97);
   const sun = new T.DirectionalLight(0xffedd5, 1.94);
   sun.position.set(40, 91, 23);
   stadium.add(seat, support);
   scene.add(hemi, sun, root, targets, far, ...close);
+  if (cinema) {
+    far.visible = false;
+    seat.visible = support.visible = true;
+  }
+  if (cinema || theatre) {
+    hemi.intensity = 1.78;
+    sun.intensity = 1.46;
+  }
   const transform = new T.Matrix4(),
     hidden = new T.Matrix4().makeScale(0, 0, 0);
   let detailBlock = null;
-  scene.background = new T.Color("#101d32");
+  scene.background = new T.Color(g.kind ? "#0e1121" : "#101d32");
   scene.fog = new T.FogExp2(0x25304d, 0.00168);
   const ray = new T.Raycaster();
   const pointer = new T.Vector2();
@@ -112,7 +155,7 @@ export function launch(canvas, g, layout, handlers) {
     animation = null,
     hover = null,
     alive = true,
-    azimuth = 0.42,
+    azimuth = startAngle,
     polar = 0.83,
     zoom = 1,
     pan = 0,
@@ -129,12 +172,28 @@ export function launch(canvas, g, layout, handlers) {
       obj.material.opacity = lit ? 0.56 : 0;
       obj.material.color.set("#b48aff");
     }
+    if (cinema) {
+      layout.forEach((s, i) => {
+        const tint = state.blocked.has(s.id)
+          ? "#343441"
+          : state.chosen.includes(s.id)
+            ? "#b288fc"
+            : hover?.id === s.id || state.highlight === s.id
+              ? "#87fbe0"
+              : g.seats;
+        seat.setColorAt(i, color.set(tint));
+      });
+      seat.instanceColor.needsUpdate = true;
+      schedule();
+      return;
+    }
     const current = state.block?.number;
     const moved = detailBlock !== current;
     let j = 0;
     layout.forEach((s, i) => {
       let tint =
         g.city === "Ahmedabad" && s.t && s.b % 2 === 0 ? "#274888" : original;
+      if (concert) tint = bigColor(g, s);
       if (state.chosen.includes(s.id)) tint = "#c394ff";
       else if (state.mode === "block" && s.block === current) {
         tint = state.blocked.has(s.id)
@@ -171,9 +230,22 @@ export function launch(canvas, g, layout, handlers) {
   function pose() {
     let pos, look, fov;
     const aspect = camera.aspect;
-    if (state.mode === "bowl") {
+    if (state.mode === "bowl" && (cinema || theatre)) {
+      const centre = cinema ? g.end * 0.46 : 18;
+      const radius = (cinema ? g.end * 1.19 : 68) * Math.max(1, 1.14 / aspect);
+      const a = limit(azimuth, -0.94, 0.94);
+      const el = limit(polar, 0.58, 1.49);
+      look = [0, cinema ? g.height * 0.26 : 4, centre];
+      pos = [
+        Math.sin(a) * radius * Math.cos(el),
+        look[1] + Math.sin(el) * radius,
+        centre + Math.cos(a) * radius * Math.cos(el),
+      ];
+      fov = cinema ? limit(65 / aspect, 51, 66) : limit(81 / aspect, 46, 72);
+    } else if (state.mode === "bowl") {
       const r = g.radius;
-      const distance = r * (aspect < 1.2 ? 2.55 : 2.23);
+      const distance =
+        r * (aspect < 1.2 ? 2.55 : 2.23) * (g.style === "track" ? 1.21 : 1);
       pos = [
         Math.sin(azimuth) * distance * Math.cos(polar),
         Math.sin(polar) * distance + 9,
@@ -183,15 +255,22 @@ export function launch(canvas, g, layout, handlers) {
       fov =
         aspect < 1.2 ? limit(54 / aspect, 52, 82) : limit(86 / aspect, 50, 61);
     } else if (state.mode === "block") {
-      const k = cameraAt(g, state.block);
+      const k = concert ? blockView(g, state.block) : cameraAt(g, state.block);
       pos = k.pos;
       look = k.look;
       fov = limit(52 / aspect, 37, 76);
     } else {
       const s = state.place;
       pos = eye(s);
-      look = [0, 0.63, 0];
-      fov = aspect < 1 ? 78 : 62;
+      look = focalPoint(g);
+      // Preserve perspective between the front and back rows at the same zoom.
+      fov = cinema
+        ? limit(81 / aspect, 54, 89)
+        : concert
+          ? limit(70 / aspect, 46, 80)
+          : aspect < 1
+            ? 78
+            : 62;
     }
     const origin = v(pos),
       aim = v(look),
@@ -262,6 +341,9 @@ export function launch(canvas, g, layout, handlers) {
         canvas.dataset.motion = "idle";
       }
     }
+    if (roof)
+      roof.visible =
+        g.style === "track" || (state.mode === "eye" && !animation);
     renderer.render(scene, camera);
     canvas.dataset.rendered = state.mode;
   }
@@ -284,6 +366,10 @@ export function launch(canvas, g, layout, handlers) {
     );
     camera.updateMatrixWorld();
     ray.setFromCamera(pointer, camera);
+    if (cinema) {
+      const h = ray.intersectObject(targets, false)[0];
+      return h ? layout[h.instanceId] : null;
+    }
     if (state.mode === "bowl") {
       const touch = ray.intersectObjects(blockSurfaces, false)[0];
       return touch
@@ -339,6 +425,7 @@ export function launch(canvas, g, layout, handlers) {
       canvas.style.cursor = "grabbing";
       if (state.mode === "bowl") {
         azimuth = drag.azimuth - x * 0.006;
+        if (cinema || theatre) azimuth = limit(azimuth, -0.94, 0.94);
         polar = limit(drag.polar + y * 0.005, 0.43, 1.5);
       } else if (state.mode === "eye") {
         pan = drag.pan + x * 0.005;
@@ -382,6 +469,10 @@ export function launch(canvas, g, layout, handlers) {
       const redraw =
         change ||
         state.highlight !== next.highlight ||
+        (cinema &&
+          layout.some(
+            (s) => state.blocked.has(s.id) !== next.blocked.has(s.id),
+          )) ||
         state.chosen.join() !== next.chosen.join() ||
         (next.mode === "block" &&
           next.block.seats.some(
@@ -402,7 +493,7 @@ export function launch(canvas, g, layout, handlers) {
     command(op) {
       if (op === "reset") {
         pan = tilt = 0;
-        azimuth = 0.42;
+        azimuth = startAngle;
         polar = 0.83;
         zoom = 1;
       }
@@ -441,6 +532,7 @@ export function launch(canvas, g, layout, handlers) {
           "Estimated stand geometry and sample seat IDs. Not an official survey.",
       };
       const copy = baked.getObjectByName(seat.name);
+      if (roof) baked.getObjectByName(roof.name).visible = true;
       copy.visible = true;
       baked.getObjectByName(support.name).visible = true;
       layout.forEach((s, i) => copy.setColorAt(i, color.set(bigColor(g, s))));
@@ -453,7 +545,10 @@ export function launch(canvas, g, layout, handlers) {
         new Blob([bytes], { type: "model/gltf-binary" }),
       );
       const link = document.createElement("a");
-      link.download = g.short.replaceAll(" ", "-") + "-study.glb";
+      link.download =
+        g.short.replaceAll(" ", "-") +
+        (concert ? "-" + stage : "") +
+        "-study.glb";
       link.href = url;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
@@ -482,6 +577,7 @@ export function launch(canvas, g, layout, handlers) {
   };
 }
 function bigColor(g, s) {
+  if (g.seats && g.style !== "ring") return g.seats;
   return g.city === "Ahmedabad"
     ? s.t && s.b % 2 === 0
       ? "#274888"
