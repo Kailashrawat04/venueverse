@@ -96,7 +96,7 @@ function bars(name) {
   }
   return { beam, box, build };
 }
-export function createModel(g) {
+export function createModel(g, concert = false) {
   const root = new T.Group(),
     context = new T.Group(),
     stadium = new T.Group();
@@ -194,29 +194,35 @@ export function createModel(g) {
     );
   }
   // Large enough for free orbit in a standalone export.
-  const mat = new T.MeshBasicMaterial({ map: grass(g) });
-  const turf = new T.Mesh(new T.CircleGeometry(1, 180), mat);
-  turf.name = "Outfield with 20.12 m wicket spacing";
-  const pos = turf.geometry.attributes.position,
-    uv = turf.geometry.attributes.uv;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i) * (g.front + 0.25),
-      z = pos.getY(i) * (g.front + 0.25) * g.depth;
-    pos.setXYZ(i, x, z, 0);
-    uv.setXY(i, x / 180 + 0.5, z / 180 + 0.5);
-  }
-  turf.rotation.x = -Math.PI / 2;
-  stadium.add(turf);
-  for (let end of [-1, 1]) {
-    for (let i = -1; i <= 1; i++)
-      box([0.11 * i, 0.356, end * 10.06], 0.036, 0.712, 0.036, 0, "#fff1bf");
-    box([0, 0.727, end * 10.06], 0.28, 0.032, 0.04, 0, "#f4d7ac");
-  }
-  for (let i = 0; i < 144; i++) {
-    const a = (i * TAU) / 144,
-      b = a + TAU / 144 - 0.001;
-    const at = (n, h) => [g.square * Math.sin(n), h, g.straight * Math.cos(n)];
-    beam(at(a, 0.095), at(b, 0.095), 0.19, i % 4 < 2 ? "#fbfbff" : "#5b58cf");
+  if (!concert) {
+    const mat = new T.MeshBasicMaterial({ map: grass(g) });
+    const turf = new T.Mesh(new T.CircleGeometry(1, 180), mat);
+    turf.name = "Outfield with 20.12 m wicket spacing";
+    const pos = turf.geometry.attributes.position,
+      uv = turf.geometry.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i) * (g.front + 0.25),
+        z = pos.getY(i) * (g.front + 0.25) * g.depth;
+      pos.setXYZ(i, x, z, 0);
+      uv.setXY(i, x / 180 + 0.5, z / 180 + 0.5);
+    }
+    turf.rotation.x = -Math.PI / 2;
+    stadium.add(turf);
+    for (let end of [-1, 1]) {
+      for (let i = -1; i <= 1; i++)
+        box([0.11 * i, 0.356, end * 10.06], 0.036, 0.712, 0.036, 0, "#fff1bf");
+      box([0, 0.727, end * 10.06], 0.28, 0.032, 0.04, 0, "#f4d7ac");
+    }
+    for (let i = 0; i < 144; i++) {
+      const a = (i * TAU) / 144,
+        b = a + TAU / 144 - 0.001;
+      const at = (n, h) => [
+        g.square * Math.sin(n),
+        h,
+        g.straight * Math.cos(n),
+      ];
+      beam(at(a, 0.095), at(b, 0.095), 0.19, i % 4 < 2 ? "#fbfbff" : "#5b58cf");
+    }
   }
   ring(g.front - 2, 0.02, g.front + 1, 0.02, "#26363a");
   ring(g.front - 2, 0.03, g.front - 1.89, 0.03, "#edebdb");
@@ -623,7 +629,7 @@ export function createModel(g) {
       h + 0.1,
       14.9,
       2.5,
-      "IND    156 / 3",
+      concert ? "SOLARA" : "IND    156 / 3",
       "#152042",
       "#e8fff6",
     );
@@ -633,7 +639,7 @@ export function createModel(g) {
       h + 2.7,
       14.9,
       1.76,
-      "INDIA    v    AUSTRALIA",
+      concert ? "AFTERGLOW TOUR" : "INDIA    v    AUSTRALIA",
       "#172d7b",
       "#e2efff",
     );
