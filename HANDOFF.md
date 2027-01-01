@@ -1,46 +1,35 @@
-# VenueVerse 2.2 · 30 December 2026
+# VenueVerse 2.6 · 1 January 2027
 
-This release continues the existing VenueVerse 2.1 codebase. All three cricket models use the same inventory and booking interfaces used by the rest of the app. The cinema and concert experiences stay available from the main navigation. For the previous release's 32-item engineering checklist, see [2.1 handoff](docs/HANDOFF-2.1.md).
+This ZIP contains the full project, including the nine 3D tours, customer accounts, bookings and the optional data services. Local mode uses test payments and a private development inbox.
 
-## Opening the project
+## Start here on Windows
 
-- The extracted release includes **VenueVerse-Stadiums.html**. Double-click it for a local tour with a five-minute demo hold. Choose a city, a section and a mint seat. A hold here is local to the page.
-- The full booking project starts with the commands in [README](README.md). Choose Cricket or open the query path for the city. The existing entry point still opens the cinema. Other cities retain the original general cricket view.
-- The ground models are generated from editable Three.js code. No extra pack is required. **Export GLB** saves an individual stadium, and the optional VenueVerse-Stadium-Models.zip contains ready-made exports for compatible 3D editors.
-- Read [the model notes](docs/STADIUMS.md) for sources, assumptions, controls and model coordinates. All seat IDs, venue dimensions beyond the published references, prices and availability are illustrative. No official venue survey or ticketing feed was available.
-
-## Visual checks
-
-| Ground | Overview | Seat view |
-| --- | --- | --- |
-| Wankhede Stadium | [Mumbai](docs/results/2.2/Mumbai.jpg) | [Lower tier](docs/results/2.2/Mumbai-eye.jpg) |
-| Arun Jaitley Stadium | [Delhi](docs/results/2.2/Delhi.jpg) | [Lower tier](docs/results/2.2/Delhi-eye.jpg) |
-| Narendra Modi Stadium | [Ahmedabad](docs/results/2.2/Ahmedabad.jpg) | [Upper tier](docs/results/2.2/Ahmedabad-eye.jpg) |
-
-Also see [the chair picker](docs/results/2.2/Mumbai-block.jpg) and [390 px mobile view](docs/results/2.2/mobile.jpg). These are browser captures.
-
-## Verification
-
-The [test evidence](docs/results/2.2/) includes the Node tests and Java tests, the three-city booking API checks, Chromium navigation, camera controls, WebGL fallback and independent GLB import checks. Tests use local data. They do not verify real stadium locations, seat numbers, obstructions or ticket prices.
-
-To repeat the local checks after installing the project dependencies, use the following commands.
+For an existing installation, [back up and preserve the old settings first](README.md#upgrading-from-23-24-or-25). For a fresh installation, extract the ZIP and open the inner **venueverse** folder in PowerShell. Start Docker Desktop with Linux containers and use Node.js 24.7 or newer in the 24.x series.
 
 ```powershell
-npm.cmd run check
-npm.cmd test
-npm.cmd run stack
-npm.cmd run tour
-npx.cmd playwright install chromium
-npm.cmd run stadiums
-node qa/stadium-controls.mjs
-node qa/stadium-models.mjs
+npm.cmd run start:data
 ```
 
-The last three commands run on the offline build. The import test uses the files saved by the stadium browser test. The following checks require a running, disposable local booking stack with seats available. They create and release test holds.
+Open [VenueVerse](https://localhost:8443). The local certificate is self-signed. The lighter command `npm.cmd start` runs the same security features without MongoDB or Elasticsearch. The offline tour and the Vite demo do not connect to these accounts.
 
-```powershell
-node qa/grounds-api.mjs
-node qa/stadium-booking.mjs
-```
+## Try the account controls
 
-For this release, the Java services, two booking replicas, PostgreSQL, Redis and HTTPS gateway ran as native processes. Both Docker Compose configurations passed validation. The test environment lacked a Docker daemon, so container startup and external hosting were not tested. The prior release's performance measurements remain historical. No production deployment, GitHub push or payment processing was performed.
+1. Create a customer account with a test email and a unique passphrase of 15–128 characters.
+2. Open **My account → Security & devices → Send verification code**. In another terminal in the same folder run `npm.cmd run inbox`. Enter the latest code within ten minutes in the same browser. Local mode sends nothing to an external mailbox.
+3. Enter the current password and select **Add passkey**. Follow the browser prompt. After signing out, try **Sign in with a passkey**. A recent browser, a compatible authenticator and a trusted secure context are needed. If the browser blocks passkeys on your local certificate, use password login and configure a trusted development certificate.
+4. Sign in to the same account in a second browser. Check the device list and revoke that session. **Forgot password?** uses the same inbox. Recovery disables old passkeys and signs out existing sessions.
+
+![Account security at mobile width using a disposable test account](docs/results/2.6/security.png)
+
+## Try a protected booking
+
+- A waiting room appears when an event exceeds capacity. Seats are held only after admission. A buyer can hold at most eight seats at once and have at most eight active or confirmed tickets per show. The service also caps new holds at twelve per five minutes.
+- Choose eight available ₹650 recliners in the cinema. The server calculates ₹5,200. Confirm the demo booking and request cancellation. The ticket remains active while the request awaits review.
+- In a separate signed-out profile choose **Staff**, enter the local operator PIN from `.local/client.env` and sign in. Review the pending request. The default threshold is ₹5,000. Only an independent operator can approve. The unused ticket and the 30-minute cutoff are checked again at approval. Operations can also be paused and resumed here.
+- Open **My tickets** to see the final status. A confirmed ticket uses a temporary QR reference. Keep the ticket open for automatic refresh. A scanner checks the assigned show, revocation and prior use. A screenshot can still work briefly before its code expires.
+
+## Evidence and limits
+
+[Local verification results](docs/results/2.6/verification.log) cover the Java and JavaScript suites, PostgreSQL and Redis, two booking replicas, browser flows, a simulated WebAuthn authenticator, a local Stripe API fixture and backup restoration. [API contract](docs/openapi.json) · [Account protections](docs/SECURITY.md) · [Hosted configuration](docs/DEPLOYMENT.md) · [Data services](docs/DATA.md) · [Earlier release](docs/HANDOFF-2.5.md)
+
+Docker Compose files were validated. Services were exercised directly in the test environment. The Docker images, external providers, hosted site and an actual cloud restore still need provider-side verification. No domain, public site, email delivery or live payments were activated.
