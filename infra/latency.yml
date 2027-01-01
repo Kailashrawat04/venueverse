@@ -1,6 +1,18 @@
 groups:
   - name: venueverse
     rules:
+      - alert: VenueVerseSecurityAction
+        expr: sum by (event) (increase(vv_security_alert_total[5m])) > 0
+        labels: {severity: warning}
+        annotations: {summary: Account throttling or venue lockdown changed}
+      - alert: VenueVerseDeliveryFailed
+        expr: sum(increase(vv_notice_failed_total[5m])) > 0
+        labels: {severity: warning}
+        annotations: {summary: Account notification delivery failed}
+      - alert: VenueVerseSettlementFailed
+        expr: sum(increase(vv_stripe_reconcile_failed_total[5m])) > 0
+        labels: {severity: critical}
+        annotations: {summary: Hosted settlement needs reconciliation}
       - record: vv:api_p95_seconds:5m
         expr: histogram_quantile(0.95, sum by (le,route) (rate(vv_api_latency_seconds_bucket[5m])))
       - alert: VenueVerseSlowSeatMap
