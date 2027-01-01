@@ -1,5 +1,11 @@
 import { verifier } from "./credentials.mjs";
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import {
+  appendFileSync,
+  readFileSync,
+  writeFileSync,
+  existsSync,
+  mkdirSync,
+} from "node:fs";
 import { randomBytes } from "node:crypto";
 if (!existsSync(".env")) {
   const template = readFileSync(".env.example", "utf8");
@@ -15,6 +21,22 @@ if (!existsSync(".env")) {
 }
 process.loadEnvFile(".env");
 if (!process.env.METRICS_KEY) throw Error("Incomplete local .env");
+for (const key of [
+  "CONTACT_KEY",
+  "LOOKUP_KEY",
+  "REDIS_PASSWORD",
+  "BACKUP_PASSWORD",
+  "REPORT_KEY",
+  "MONGO_ADMIN_PASSWORD",
+  "MONGO_PASSWORD",
+  "ELASTIC_PASSWORD",
+  "SEARCH_PASSWORD",
+]) {
+  if (process.env[key]) continue;
+  const value = randomBytes(24).toString("hex");
+  appendFileSync(".env", "\n" + key + "=" + value + "\n", { mode: 0o600 });
+  process.env[key] = value;
+}
 mkdirSync(".local", { recursive: true });
 const local = ".local/client.env";
 if (!existsSync(local)) {
