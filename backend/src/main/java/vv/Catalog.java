@@ -13,10 +13,18 @@ import org.springframework.web.bind.annotation.*;
 class Catalog extends Core {
   final JsonNode data;
 
-  Catalog() throws Exception {
+  final Discovery discovery;
+
+  Catalog(Discovery discovery) throws Exception {
+    this.discovery = discovery;
     try (var in = getClass().getResourceAsStream("/venues.json")) {
       data = new com.fasterxml.jackson.databind.ObjectMapper().readTree(in);
     }
+  }
+
+  @PostMapping("/v/discover")
+  public Object discover(@RequestBody Command cmd) {
+    return discovery.find(cmd.data().path("q").asText());
   }
 
   @PostMapping("/v/prepare")
@@ -28,7 +36,7 @@ class Catalog extends Core {
         parts.length == 5 && parts[2].matches("[0-3]") && parts[4].matches("[0-9]{2}:[0-9]{2}"),
         400,
         "Invalid show");
-    var event = data.path("schedule").path(parts[0]);
+    var event = discovery.event(parts[0]);
     String kind = event.path("kind").asText();
     check(
         !kind.isEmpty()
