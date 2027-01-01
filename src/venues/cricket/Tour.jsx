@@ -18,8 +18,54 @@ import {
 } from "lucide-react";
 import { sections } from "../../data/layout.js";
 import { money } from "../../data/catalog.js";
-import { grounds, placed, STEP } from "./grounds.js";
+import { STEP } from "./grounds.js";
+import {
+  profiles,
+  venueSeat,
+  concertTitle,
+  focalPoint,
+} from "../halls/profiles.js";
+import { designs } from "../stage/designs.js";
+import "../halls/halls.css";
 import "./tour.css";
+function CinemaGrid({
+  places,
+  blocked,
+  chosen,
+  holding,
+  pick,
+  light,
+  large = false,
+}) {
+  return (
+    <div className={"vvCinemaGrid" + (large ? " vvLarge" : " matrix")}>
+      <div className="vvScreen">SCREEN</div>
+      {Array.from("ABCDEFGHI", (row) => (
+        <div className="vvCRow" key={row}>
+          <span>{row}</span>
+          {places
+            .filter((s) => s.row === row)
+            .map((s) => (
+              <button
+                key={s.id}
+                disabled={blocked.has(s.id) || holding}
+                aria-label={s.id + ", " + s.stand + ", " + money(s.price)}
+                aria-pressed={chosen.includes(s.id)}
+                title={s.id + " · " + s.stand + " · " + money(s.price)}
+                onPointerEnter={() => light(s.id)}
+                onPointerLeave={() => light("")}
+                onFocus={() => light(s.id)}
+                onBlur={() => light("")}
+                onClick={() => pick(s)}
+              >
+                {s.c + 1}
+              </button>
+            ))}
+        </div>
+      ))}
+    </div>
+  );
+}
 function MapView({ ground: g, blocks, pick, state, highlight, light }) {
   const point = (a, r) => [Math.sin(a) * r, Math.cos(a) * r * g.depth];
   const sector = (b) => {
@@ -41,22 +87,36 @@ function MapView({ ground: g, blocks, pick, state, highlight, light }) {
   return (
     <div className="cMap">
       <svg viewBox="-156 -160 312 320" aria-label="Demo section plan">
-        <ellipse rx="72" ry={72 * g.depth} fill="#245648" />
-        <ellipse
-          rx="66"
-          ry={66 * g.depth}
-          fill="none"
-          stroke="#99ce97"
-          strokeWidth=".6"
-        />
-        <circle
-          r="32"
-          fill="none"
-          strokeDasharray="2 3"
-          stroke="#99ce97"
-          strokeWidth=".65"
-        />
-        <rect x="-5" y="-16" width="10" height="32" fill="#baa976" />
+        {g.kind === "concert" ? (
+          <>
+            <path
+              d="M-72 -52H72V-20H10V32H23V44H-23V32H-10V-20H-72Z"
+              fill="#785fc8"
+            />
+            <text y="-32" textAnchor="middle" fill="white" fontSize="10">
+              STAGE
+            </text>
+          </>
+        ) : (
+          <>
+            <ellipse rx="72" ry={72 * g.depth} fill="#245648" />
+            <ellipse
+              rx="66"
+              ry={66 * g.depth}
+              fill="none"
+              stroke="#99ce97"
+              strokeWidth=".6"
+            />
+            <circle
+              r="32"
+              fill="none"
+              strokeDasharray="2 3"
+              stroke="#99ce97"
+              strokeWidth=".65"
+            />
+            <rect x="-5" y="-16" width="10" height="32" fill="#baa976" />
+          </>
+        )}
         {blocks.map((b) => {
           const [x, y] = point(b.b * STEP, b.t ? 127 : 92);
           return (
@@ -142,7 +202,14 @@ export function StadiumTour({
   chooseCity,
   standalone = false,
   holding = false,
+  stage = "arena",
+  setStage,
+  studio,
+  title = "Beyond Orbit",
 }) {
+  const kind = g.kind || "cricket",
+    cinema = kind === "cinema",
+    concert = kind === "concert";
   const [mode, setMode] = useState("bowl"),
     [blockId, setBlock] = useState(""),
     [focus, setFocus] = useState("");
@@ -159,18 +226,18 @@ export function StadiumTour({
     engine = useRef(null),
     ops = useRef(null),
     area = useRef(null);
-  const places = useMemo(() => layout.map((s) => placed(g, s)), [g, layout]);
+  const places = useMemo(() => layout.map((s) => venueSeat(g, s)), [g, layout]);
   const byID = useMemo(() => new Map(places.map((s) => [s.id, s])), [places]);
   const blocks = useMemo(
     () =>
-      sections("cricket").map((k) => {
+      (cinema ? [] : sections(kind)).map((k) => {
         const seats = k.seats.map((s) => byID.get(s.id));
         return {
           ...k,
           seats,
           price: seats[0].price,
           free: seats.filter((s) => !blocked.has(s.id)).length,
-          title: g.stands[k.b],
+          title: concert ? concertTitle(g, k.b, k.t) : g.stands[k.b],
         };
       }),
     [g, byID, blocked],
@@ -206,10 +273,11 @@ export function StadiumTour({
     tooltip(null);
     light("");
     details(false);
-    if (mode === "eye") {
+    if (mode === "eye" && !cinema) {
       setMode("block");
       setFocus("");
     } else {
+      setFocus("");
       setMode("bowl");
       setBlock("");
       setFocus("");
@@ -224,11 +292,18 @@ export function StadiumTour({
     import("./renderer.js")
       .then(({ launch }) => {
         if (!live) return;
-        const instance = launch(canvas.current, g, places, {
-          hover: tooltip,
-          pick: (item) => ops.current.pick(item),
-          lost: () => fail(true),
-        });
+        const instance = launch(
+          canvas.current,
+          g,
+          places,
+          {
+            hover: tooltip,
+            pick: (item) => ops.current.pick(item),
+            lost: () => fail(true),
+          },
+          stage,
+          title,
+        );
         engine.current = instance;
         setReady(true);
       })
@@ -281,9 +356,14 @@ export function StadiumTour({
       save(false);
     }
   }
+  const current = byID.get(tip?.item?.id || highlight) || place;
   const status =
     mode === "bowl"
-      ? "Stadium overview"
+      ? cinema
+        ? "Auditorium"
+        : concert
+          ? "Concert overview"
+          : "Stadium overview"
       : mode === "block"
         ? "Block " + block.number
         : place.id + " · Seat view";
@@ -293,8 +373,8 @@ export function StadiumTour({
       className={"cTour" + (wide ? " expanded" : "")}
       style={{ "--venue": g.accent }}
     >
-      <div className="cTabs" role="group" aria-label="Cricket stadiums">
-        {Object.values(grounds).map((v) => (
+      <div className="cTabs" role="group" aria-label={kind + " venues"}>
+        {Object.values(profiles[kind]).map((v) => (
           <button
             key={v.city}
             disabled={busy || holding || saving}
@@ -309,10 +389,31 @@ export function StadiumTour({
           </button>
         ))}
       </div>
+      {concert && (
+        <div className="vvRig" role="group" aria-label="Concert stage">
+          <span>Stage</span>
+          {designs.map((d) => (
+            <button
+              key={d.id}
+              disabled={holding || busy || saving}
+              aria-pressed={stage === d.id}
+              onClick={() => setStage(d.id)}
+            >
+              {d.name}
+            </button>
+          ))}
+          <small>{designs.find((d) => d.id === stage)?.detail}</small>
+          {studio && (
+            <button className="vvStudio" onClick={studio}>
+              Stage studio
+            </button>
+          )}
+        </div>
+      )}
       <div className="cMain">
-        <section className="cStage" aria-label="3D cricket stadium">
+        <section className="cStage" aria-label={"3D " + kind + " venue"}>
           <canvas
-            aria-label={g.name + " interactive 3D stadium"}
+            aria-label={g.name + " interactive 3D venue"}
             ref={canvas}
             tabIndex="0"
             className="cWorld"
@@ -332,7 +433,14 @@ export function StadiumTour({
               }
             }}
           />
-          {isMap ? (
+          {isMap && cinema ? (
+            <div className="cMap vvFullGrid">
+              <CinemaGrid
+                {...{ places, blocked, chosen, holding, pick, light }}
+                large
+              />
+            </div>
+          ) : isMap ? (
             <MapView
               {...{ ground: g, blocks, pick, state: block, highlight, light }}
             />
@@ -346,7 +454,11 @@ export function StadiumTour({
               <button
                 className="cBack"
                 aria-label={
-                  mode === "eye" ? "Back to seats" : "Back to stadium"
+                  mode === "eye"
+                    ? "Back to seats"
+                    : concert
+                      ? "Back to venue"
+                      : "Back to stadium"
                 }
                 onClick={back}
               >
@@ -356,7 +468,7 @@ export function StadiumTour({
             <div>
               <small>
                 {g.city.toUpperCase()} ·{" "}
-                {isMap ? "SECTIONS" : status.toUpperCase()}
+                {isMap ? (cinema ? "SEATS" : "SECTIONS") : status.toUpperCase()}
               </small>
               <h2>{g.name}</h2>
             </div>
@@ -410,9 +522,15 @@ export function StadiumTour({
             {error
               ? "WebGL unavailable · Use the section map"
               : isMap
-                ? "Choose a numbered block"
+                ? cinema
+                  ? "Choose a seat"
+                  : "Choose a numbered block"
                 : mode === "bowl"
-                  ? "Drag to orbit · Select a stand"
+                  ? cinema
+                    ? "Select a chair · Drag to orbit"
+                    : concert
+                      ? "Drag to orbit · Select a block"
+                      : "Drag to orbit · Select a stand"
                   : mode === "block"
                     ? "Choose a mint seat to see the view"
                     : "Drag to look around · Use + to zoom"}
@@ -423,14 +541,18 @@ export function StadiumTour({
             <div>
               <small>
                 {mode === "bowl"
-                  ? "01  /  STAND"
+                  ? cinema
+                    ? "01  /  AUDITORIUM"
+                    : "01  /  STAND"
                   : mode === "block"
                     ? "02  /  SEATS"
                     : "03  /  VIEW"}
               </small>
               <h2>
                 {mode === "bowl"
-                  ? "Select a block"
+                  ? cinema
+                    ? "Choose a seat"
+                    : "Select a block"
                   : mode === "block"
                     ? "Choose a seat"
                     : place.id}
@@ -451,7 +573,57 @@ export function StadiumTour({
               </button>
             )}
           </div>
-          {mode === "bowl" ? (
+          {cinema ? (
+            <div className="vvCinemaPanel">
+              <div className="vvRowInfo">
+                {current ? (
+                  <>
+                    {current.id} · {current.stand} · {money(current.price)} ·{" "}
+                    {Math.hypot(current.x, current.z).toFixed(1)} m to screen
+                  </>
+                ) : (
+                  "Pick a seat to see its view and price."
+                )}
+              </div>
+              <CinemaGrid
+                {...{ places, blocked, chosen, holding, pick, light }}
+              />
+              <p className="cLegend">
+                <i />
+                Open <i />
+                Selected <i />
+                Unavailable
+              </p>
+              {place ? (
+                <button
+                  className="cToggle"
+                  disabled={
+                    holding ||
+                    busy ||
+                    blocked.has(place.id) ||
+                    (!chosen.includes(place.id) && chosen.length >= 8)
+                  }
+                  onClick={() => onSeat(place)}
+                >
+                  {blocked.has(place.id)
+                    ? "Unavailable"
+                    : chosen.includes(place.id)
+                      ? "Selected · Remove"
+                      : chosen.length >= 8
+                        ? "8 seats selected"
+                        : "Add this seat"}
+                </button>
+              ) : (
+                <div className="vvPrice">
+                  {[0, 48, 112].map((i) => (
+                    <span key={i}>
+                      {places[i].band} {money(places[i].price)}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : mode === "bowl" ? (
             <>
               <div className="cHint">
                 {preview ? (
@@ -531,7 +703,7 @@ export function StadiumTour({
                       ))}
                   </div>
                 ))}
-                <span>FIELD SIDE</span>
+                <span>{concert ? "STAGE SIDE" : "FIELD SIDE"}</span>
               </div>
               <p className="cLegend">
                 <i />
@@ -543,15 +715,18 @@ export function StadiumTour({
           ) : (
             <>
               <p className="cHint">
-                {place.stand} · {place.t ? "Upper" : "Lower"} tier
+                {place.stand}
+                {!concert && <> · {place.t ? "Upper" : "Lower"} tier</>}
               </p>
               <div className="cStats">
                 {[
                   ["Row", place.row],
                   ["Seat", place.c + 1],
                   [
-                    "To pitch centre",
-                    Math.round(Math.hypot(place.x, place.z)) + " m",
+                    concert ? "To stage" : "To pitch centre",
+                    Math.round(
+                      Math.hypot(place.x, place.z - focalPoint(g)[2]),
+                    ) + " m",
                   ],
                   ["Eye height", (place.y + 1.22).toFixed(1) + " m"],
                   ["Ticket", money(place.price)],
@@ -625,7 +800,9 @@ export function StadiumTour({
                   ? "Checking…"
                   : standalone
                     ? "Hold in demo"
-                    : "Hold seats"}
+                    : cinema
+                      ? "Continue"
+                      : "Hold seats"}
               <ChevronRight size={17} />
             </button>
           </div>
@@ -656,13 +833,28 @@ export function StadiumTour({
             {g.name} · {g.area}
           </b>
           <p>{g.signature}</p>
-          <p>
-            Modelled in metres with a 20.12 m pitch and estimated {g.square} m
-            square and {g.straight} m straight boundaries. Stand dimensions,
-            roof spans, row positions, skyline and lighting are approximations.
-            The 2,304 selectable seats and prices are demo data. Check the
-            official seat map before buying real tickets.
-          </p>
+          {g.kind ? (
+            <p>
+              {cinema
+                ? "144 seats · Estimated screen " +
+                  g.screen +
+                  " × " +
+                  g.screenH +
+                  " m."
+                : "1,584 seats · The stage and production are fictional."}{" "}
+              These are independent studies. Row locations, sightlines,
+              finishes, IDs and prices are illustrative. Verify your actual
+              ticket with the venue.
+            </p>
+          ) : (
+            <p>
+              Modelled in metres with a 20.12 m pitch and estimated {g.square} m
+              square and {g.straight} m straight boundaries. Stand dimensions,
+              roof spans, row positions, skyline and lighting are
+              approximations. The 2,304 selectable seats and prices are demo
+              data. Check the official seat map before buying real tickets.
+            </p>
+          )}
         </div>
       )}
     </div>
