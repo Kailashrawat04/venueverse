@@ -1,0 +1,37 @@
+Captured cinema-Mumbai
+PASS Liberty-study.glb 958296
+Captured cinema-Mumbai-eye
+PASS cinema-Mumbai seat view, hold and release
+Captured cinema-Delhi
+PASS Priya-study.glb 955116
+Captured cinema-Delhi-eye
+PASS cinema-Delhi seat view, hold and release
+Captured cinema-Ahmedabad
+PASS Science-City-study.glb 955200
+Captured cinema-Ahmedabad-eye
+PASS cinema-Ahmedabad seat view, hold and release
+Captured concert-Mumbai
+PASS Grand-Theatre-arena-study.glb 2811500
+Captured concert-section
+Captured concert-Mumbai-eye
+PASS concert-Mumbai seat view, hold and release
+Captured concert-Delhi
+PASS JLN-Stadium-arena-study.glb 3586908
+Captured concert-Delhi-eye
+PASS concert-Delhi seat view, hold and release
+Captured concert-Ahmedabad
+PASS Motera-Concert-arena-study.glb 11743356
+Captured concert-Ahmedabad-eye
+PASS concert-Ahmedabad seat view, hold and release
+Captured Halo
+Captured Festival
+Captured concert-mobile
+Captured cinema-mobile
+Captured cricket-mobile
+PASS all three categories offline, no JS exceptions
+PASS reloaded Liberty-study.glb 144 chairs, 1 textured meshes
+PASS reloaded Priya-study.glb 144 chairs, 1 textured meshes
+PASS reloaded Science-City-study.glb 144 chairs, 1 textured meshes
+PASS reloaded Grand-Theatre-arena-study.glb 1584 chairs, 2 textured meshes
+PASS reloaded JLN-Stadium-arena-study.glb 1584 chairs, 3 textured meshes
+PASS reloaded Motera-Concert-arena-study.glb 1584 chairs, 9 textured meshes
