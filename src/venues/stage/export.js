@@ -14,7 +14,7 @@ import { stageModel } from "./rig.js";
 const linear = Array.from({ length: 256 }, (_, i) =>
   i <= 10 ? i / 3294.6 : Math.pow((i / 255 + 0.055) / 1.055, 2.4),
 );
-export async function binaryStage(stage) {
+export function stageGroup(stage) {
   const group = new Group();
   group.name = "VenueVerse " + stage.design.name;
   for (const data of stage.meshes) {
@@ -44,6 +44,10 @@ export async function binaryStage(stage) {
     obj.name = data.name;
     group.add(obj);
   }
+  return group;
+}
+export async function binaryStage(stage) {
+  const group = stageGroup(stage);
   try {
     return await new GLTFExporter().parseAsync(group, { binary: true });
   } finally {
