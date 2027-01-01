@@ -14,7 +14,7 @@ export function docker(...args) {
 }
 
 export async function probe() {
-  const buyer = await session();
+  const buyer = await session(false);
   const result = await buyer.api("shows?page=1&size=1");
   if (!Array.isArray(result.items) || result.page !== 1)
     throw Error("Show API probe failed");
