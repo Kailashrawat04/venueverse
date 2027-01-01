@@ -13,7 +13,7 @@ x-app: &app
     driver: json-file
     options: {max-size: 8m, max-file: "3"}
   depends_on:
-    db: {condition: service_healthy}
+    migrate: {condition: service_completed_successfully}
   healthcheck: &health
     test: ["CMD-SHELL", "wget -q -T 4 -O - http://127.0.0.1:8080/actuator/health/readiness | grep -q UP"]
     interval: 10s
@@ -21,13 +21,16 @@ x-app: &app
     retries: 8
     timeout: 6s
 x-common: &common
-  ORIGIN: https://localhost:8443
+  ORIGIN: ${VV_ORIGIN:-https://localhost:8443}
+  VV_ENV: ${VV_ENV:-development}
+  VV_PAYMENT: ${VV_PAYMENT:-simulator}
   METRICS_KEY: ${METRICS_KEY:?Run the setup script}
   EXPORT_TRACES: ${EXPORT_TRACES:-false}
   OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-http://localhost:4318/v1/traces}
   TRACE_SAMPLE: ${TRACE_SAMPLE:-0.1}
 services:
   db:
+    networks: [storage]
     image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     restart: "on-failure:3"
     security_opt: ["no-new-privileges:true"]
@@ -51,7 +54,28 @@ services:
       test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U bootstrap -d venueverse"]
       interval: 5s
       retries: 30
+  migrate:
+    networks: [storage]
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    depends_on:
+      db: {condition: service_healthy}
+    restart: "no"
+    user: "70:70"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      PGHOST: db
+      PGDATABASE: venueverse
+      PGUSER: bootstrap
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      BACKUP_PASSWORD: ${BACKUP_PASSWORD:?Run node scripts/setup.mjs}
+    volumes:
+      - ./infra/migrate.sql:/vv/infra/migrate.sql:ro
+      - ./backend/src/main/resources/migrations:/vv/backend/src/main/resources/migrations:ro
+    entrypoint: ["psql","-X","-q","-f","/vv/infra/migrate.sql"]
   backup:
+    networks: [storage]
     image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     restart: unless-stopped
     depends_on:
@@ -67,8 +91,8 @@ services:
     environment:
       PGHOST: db
       PGDATABASE: venueverse
-      PGUSER: bootstrap
-      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      PGUSER: vv_backup
+      PGPASSWORD: ${BACKUP_PASSWORD:?}
     volumes:
       - backups:/var/lib/postgresql/data
       - ./infra/backup.sh:/backup.sh:ro
@@ -79,22 +103,30 @@ services:
       start_period: 20s
       retries: 3
   redis:
+    networks: [storage]
     <<: *app
     image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     user: "999:999"
-    command: ["redis-server","--save","","--appendonly","no","--maxmemory","96mb","--maxmemory-policy","noeviction"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Run setup}
+    command: ["sh","-ec",'umask 077; printf "requirepass %s\n" "$$REDISCLI_AUTH" > /tmp/vv-redis.conf; exec redis-server /tmp/vv-redis.conf --save "" --appendonly no --maxmemory 96mb --maxmemory-policy noeviction']
+    tmpfs: ["/tmp:rw,nosuid,nodev,size=4m,mode=1777"]
     mem_limit: 180m
-    healthcheck: {test: ["CMD","redis-cli","ping"], interval: 5s, retries: 20}
+    healthcheck: {test: ["CMD-SHELL","redis-cli ping | grep -q PONG"], interval: 5s, retries: 20}
   booking: &booking
+    networks: [default, storage]
     <<: *app
     build: {context: ., dockerfile: infra/booking.Dockerfile}
     environment:
       <<: *common
+      REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
+      VV_REFUND_REVIEW_PAISE: ${VV_REFUND_REVIEW_PAISE:-500000}
       DB_PASSWORD: ${BOOKING_PASSWORD:?}
       GATEWAY_KEY: ${GATEWAY_KEY:?}
       CATALOG_KEY: ${CATALOG_KEY:?}
       WORKER_KEY: ${WORKER_KEY:?}
   catalog:
+    networks: [default, storage]
     <<: *app
     build: {context: ., dockerfile: infra/catalog.Dockerfile}
     environment:
@@ -103,14 +135,18 @@ services:
       GATEWAY_KEY: ${GATEWAY_KEY:?}
       CATALOG_KEY: ${CATALOG_KEY:?}
   payment:
+    networks: [default, storage]
     <<: *app
     build: {context: ., dockerfile: infra/payment.Dockerfile}
     environment:
       <<: *common
+      REPORT_KEY: ${REPORT_KEY:?Run node scripts/setup.mjs}
       DB_PASSWORD: ${PAYMENT_PASSWORD:?}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_FIXTURE_SECRET: ${STRIPE_FIXTURE_SECRET:?}
       WORKER_KEY: ${WORKER_KEY:?}
   worker:
+    networks: [default, storage]
     <<: *app
     build: {context: ., dockerfile: infra/worker.Dockerfile}
     depends_on:
@@ -119,13 +155,33 @@ services:
       redis: {condition: service_healthy}
     environment:
       <<: *common
+      REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
       DB_PASSWORD: ${WORKER_PASSWORD:?}
       WORKER_KEY: ${WORKER_KEY:?}
+  seal:
+    build: {context: ., dockerfile: infra/payment.Dockerfile}
+    restart: "no"
+    networks: [storage]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    read_only: true
+    tmpfs: ["/tmp:rw,nosuid,nodev,size=32m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      POSTGRES_USER: bootstrap
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      DB_URL: jdbc:postgresql://db:5432/venueverse
+      CONTACT_KEY: ${CONTACT_KEY:?Run setup}
+      LOOKUP_KEY: ${LOOKUP_KEY:?Run setup}
+    entrypoint: ["java","-Dloader.main=vv.Contacts","-cp","/app/vv.jar","org.springframework.boot.loader.launch.PropertiesLauncher"]
   gateway:
+    networks: [default, storage]
     <<: *app
     env_file: .local/staff.env
     build: {context: ., dockerfile: infra/gateway.Dockerfile}
     depends_on:
+      seal: {condition: service_completed_successfully}
       catalog: {condition: service_healthy}
       booking: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -133,12 +189,24 @@ services:
     ports: ["127.0.0.1:8443:8080"]
     environment:
       <<: *common
+      REPORT_KEY: ${REPORT_KEY:?Run node scripts/setup.mjs}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
       DB_PASSWORD: ${GATEWAY_PASSWORD:?}
       GATEWAY_KEY: ${GATEWAY_KEY:?}
+      CONTACT_KEY: ${CONTACT_KEY:?Run setup}
+      LOOKUP_KEY: ${LOOKUP_KEY:?Run setup}
+      VV_QUEUE_CAPACITY: ${VV_QUEUE_CAPACITY:-120}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      SECURITY_ALERT_EMAIL: ${SECURITY_ALERT_EMAIL:-}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET: ${TURNSTILE_SECRET:-}
       TLS_PASSWORD: ${TLS_PASSWORD:?}
     healthcheck:
       <<: *health
       test: ["CMD-SHELL", "wget -q --no-check-certificate -T 4 -O - https://127.0.0.1:8080/actuator/health/readiness | grep -q UP"]
+networks:
+  storage: {internal: true}
 volumes:
   postgres:
   backups:
