@@ -1,3 +1,4 @@
+import { register } from "./signup.mjs";
 import { chromium } from "playwright";
 import { origin } from "./http.mjs";
 import assert from "node:assert/strict";
@@ -28,6 +29,7 @@ async function open() {
   await p.goto(origin + (process.env.ENTRY || "/"), {
     waitUntil: "domcontentloaded",
   });
+  await register(p);
   return p;
 }
 const shot = async (p, name) =>
