@@ -1,5 +1,5 @@
 import { id, session } from "./http.mjs";
-const users = await Promise.all([session(), session()]);
+const users = await Promise.all([session(false), session(false)]);
 for (const [index, event] of [
   "orbit",
   "tide",
@@ -10,5 +10,5 @@ for (const [index, event] of [
   console.log(event, d.inventory.length, "seats, version", d.version);
 }
 console.log(
-  "Staff identities are generated on first login. Open separate profiles for each buyer.",
+  "Open Sign in to create a customer account. Use separate browser profiles for staff.",
 );
