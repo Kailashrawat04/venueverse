@@ -1,0 +1,67 @@
+Customer account API
+PASS guest browsing, 7 protected customer endpoints and staff role separation
+PASS validation, duplicate registration, generic login failure, cookie and CSRF rotation
+PASS ownership checks, logout invalidation and persistent ticket history on a second device
+PASS current password required, all sessions revoked, new password accepted, ticket retained
+PASS per-identity login rate limit
+
+Customer browser flows
+PASS seat selection through signup and release, private cookie and browser storage checks
+PASS sign out clears both open tabs
+PASS mobile login resumes tickets, password mismatch, password change and re-login, 7 widths
+
+PostgreSQL permissions
+psql:qa/isolation.sql:39: NOTICE:  PASS 5 runtime roles, 20 cross-schema boundaries, account, order, backup and audit restrictions
+
+Service credential and backup checks
+PASS gateway database login and schema selection over SCRAM
+PASS booking database login and schema selection over SCRAM
+PASS catalog database login and schema selection over SCRAM
+PASS payment database login and schema selection over SCRAM
+PASS worker database login and schema selection over SCRAM
+PASS backup login and dump under SCRAM
+
+Upgrade from 2.3
+PASS 2.3 migration preserved sample booking and removed anonymous session
+
+Backup and restore
+Restored into an isolated database in 1 seconds. Snapshot totals matched.
+
+Seat contention and staff roles
+PASS unique cinema, cricket and concert snapshots
+Race 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 200 409 409 409 611 ms
+PASS access, admission, origin, CSRF, independent shows and atomic conflict
+PASS signed simulator checkout, idempotency, reissue, scan authorization
+PASS concurrent duplicate scan and cancellation after admission
+PASS complete overlapping group, refund and decline
+PASS operator block and report {
+PASS smoke
+
+API integration
+PASS Brotli asset round trip, opt-out, secure cookie, trace ID and metrics access
+PASS paged summaries, literal title search, invalid bounds, role and password rejection
+PASS concurrent hold deduplication, key mismatch rejection, inventory change and release
+PASS paged ticket codes, isolation, cancellation and refunds
+
+Operator browser flow
+PASS optimistic operator preview reverted after HTTP 409 on a held seat
+
+Two signed-in customers
+PASS isolated buyers, held seat A7 and alternative suggestions
+PASS restored hold, pending payment reload, QR and refund
+PASS venue tabs, concert stage and mobile width
+
+Cricket
+PASS live Mumbai inventory, seat, hold dialog and release
+PASS live Delhi inventory, seat, hold dialog and release
+PASS live Ahmedabad inventory, seat, hold dialog and release
+PASS live mobile width 375
+
+Cinema and concerts
+PASS live Liberty Cinema inventory, seat view, hold and release
+PASS live PVR Priya IMAX inventory, seat view, hold and release
+PASS live Science City IMAX inventory, seat view, hold and release
+PASS live NMACC Grand Theatre inventory, seat view, hold and release
+PASS live Jawaharlal Nehru Stadium inventory, seat view, hold and release
+PASS live Narendra Modi Stadium inventory, seat view, hold and release
+PASS mobile widths and no API or JavaScript errors
