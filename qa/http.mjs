@@ -7,7 +7,14 @@ if (!/^https:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin))
 export const id = (event = "orbit", city = "Mumbai") =>
   keyOf(defaultShow(event, city)).replaceAll("/", "~");
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-export async function session() {
+export function credentials() {
+  return {
+    email: crypto.randomUUID() + "@example.test",
+    password: crypto.randomUUID(),
+  };
+}
+let signup = Promise.resolve();
+export async function session(buyer = true) {
   let cookie = "",
     auth = {};
   async function api(
@@ -42,7 +49,8 @@ export async function session() {
               if (res.headers["set-cookie"])
                 cookie = res.headers["set-cookie"][0].split(";")[0];
               const result = text ? JSON.parse(text) : {};
-              if (path === "session" && res.statusCode === 200) auth = result;
+              if ((result.csrf || result.signedOut) && res.statusCode === 200)
+                auth = result;
               if (expected !== 0)
                 assert.equal(
                   res.statusCode,
@@ -62,6 +70,11 @@ export async function session() {
     });
   }
   await api("session");
+  if (buyer) {
+    // Serialize test registrations only. Seat requests still race in parallel.
+    signup = signup.then(() => api("auth/signup", credentials()));
+    await signup;
+  }
   const hold = (show, seats, status) => api("holds", { show, seats }, status);
   const release = (h) => api("holds/" + h.ticket, null, 200, "DELETE");
   const pay = (h, mode = "success", retry = crypto.randomUUID()) => ({
@@ -80,5 +93,5 @@ export async function session() {
     }
     throw Error("Expected " + status + ", saw " + b?.status);
   }
-  return { api, hold, pay, until, release };
+  return { api, hold, pay, until, release, cookie: () => cookie };
 }
