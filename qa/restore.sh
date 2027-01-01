@@ -7,10 +7,13 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 start=$(date +%s)
 psql -X -f qa/invariants.sql >"$tmp/source"
-BACKUP_DIR="$tmp" sh infra/backup.sh once
+PGUSER=vv_backup PGPASSWORD="${BACKUP_PASSWORD:?Set the backup password for the disposable cluster}" BACKUP_DIR="$tmp" sh infra/backup.sh once
 createdb "$db"
 trap 'dropdb "$db"; rm -rf "$tmp"' EXIT
-pg_restore --no-owner --exit-on-error -d "$db" "$tmp"/vv-*.dump
+pg_restore --exit-on-error -d "$db" "$tmp"/vv-*.dump
+psql -X -q -d "$db" -f infra/migrate.sql
+psql -X -q -d "$db" -f qa/isolation.sql
+test "$(psql -XAt -d "$db" -c 'select count(*) from gateway.accounts')" = "$(psql -XAt -c 'select count(*) from gateway.accounts')"
 test "$(psql -XAt -d "$db" -c 'select count(*) from gateway.sessions')" = 0
 psql -X -d "$db" -f qa/invariants.sql >"$tmp/target"
 diff -u "$tmp/source" "$tmp/target"
