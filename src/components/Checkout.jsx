@@ -1,3 +1,4 @@
+import { api } from "../booking/live";
 import { Pagination, Skeleton } from "./ShowSearch";
 import { CinemaCanvas } from "../venues/cinema/CinemaScene.jsx";
 import React, { useState, useEffect } from "react";
@@ -224,25 +225,33 @@ export function Review({
             String(left % 60).padStart(2, "0")
           : "Seat hold expired"}
       </div>
-      <p className="minor notice">
-        Demo booking only. No payment will be taken.
-      </p>
-      {order.trace && (
-        <label className="minor">
-          Test payment
-          <select
-            className="vvselect"
-            value={mode}
-            disabled={locked || busy}
-            onChange={(e) => chooseMode(e.target.value)}
-          >
-            <option value="success">Approve</option>
-            <option value="decline">Decline</option>
-            <option value="slow">Delay 12 seconds</option>
-            <option value="late">Approve after expiry</option>
-          </select>
-          <small>Cancellation closes 30 minutes before showtime.</small>
-        </label>
+      {!order.hostedPayment && (
+        <p className="minor notice">
+          Demo booking only. No payment will be taken.
+        </p>
+      )}
+      {order.hostedPayment ? (
+        <p>
+          Pay on Stripe before the hold expires. Late payments are refunded.
+        </p>
+      ) : (
+        order.trace && (
+          <label className="minor">
+            Test payment
+            <select
+              className="vvselect"
+              value={mode}
+              disabled={locked || busy}
+              onChange={(e) => chooseMode(e.target.value)}
+            >
+              <option value="success">Approve</option>
+              <option value="decline">Decline</option>
+              <option value="slow">Delay 12 seconds</option>
+              <option value="late">Approve after expiry</option>
+            </select>
+            <small>Cancellation closes 30 minutes before showtime.</small>
+          </label>
+        )
       )}
       {error && <p role="alert">{error}</p>}
       <button
@@ -256,7 +265,7 @@ export function Review({
   );
 }
 export function TicketDialog({
-  order,
+  order: initial,
   close,
   success,
   cancel,
@@ -264,12 +273,53 @@ export function TicketDialog({
   error,
   reissue,
 }) {
+  const [order, refresh] = useState(initial),
+    [stale, unavailable] = useState(false);
+  useEffect(() => {
+    refresh(initial);
+    unavailable(false);
+    if (!initial.codes) return;
+    let alive = true;
+    async function renew() {
+      try {
+        const fresh = await api("bookings/" + initial.ticket);
+        if (!alive) return;
+        if (fresh.status !== "CONFIRMED") {
+          unavailable(true);
+          return;
+        }
+        refresh(fresh);
+        unavailable(false);
+      } catch {
+        if (alive) unavailable(true);
+      }
+    }
+    renew();
+    const interval = setInterval(renew, 12000);
+    const visible = () => {
+      if (document.visibilityState === "visible") {
+        unavailable(true);
+        renew();
+      }
+    };
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      alive = false;
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [initial]);
+  useEffect(() => {
+    if (initial.review) set(false);
+  }, [initial]);
   const [qr, update] = useState(""),
     [ask, set] = useState(false);
   const [page, choose] = useState(0);
   const pass = order.codes?.[page];
   const ref = "VV-" + order.ticket.slice(0, 8).toUpperCase();
   useEffect(() => {
+    let active = true;
+    update("");
     QRCode.toDataURL(
       pass?.code ||
         "VenueVerse demo | " +
@@ -279,14 +329,20 @@ export function TicketDialog({
           " | " +
           order.seats.join(", "),
       { width: 230, margin: 2 },
-    ).then(update);
+    ).then((data) => {
+      if (active) update(data);
+    });
+    return () => {
+      active = false;
+    };
   }, [order, page]);
   return (
     <Modal title={success ? "Booking confirmed" : "Your ticket"} close={close}>
       <div id="printTicket">
         <div className="ticketTop">
           <img src="/mark.svg" alt="" />
-          VenueVerse <span>DEMO TICKET</span>
+          VenueVerse{" "}
+          <span>{order.hostedPayment ? "LIVE TICKET" : "DEMO TICKET"}</span>
         </div>
         <TicketDetails order={order} />
         {pass && (
@@ -305,9 +361,17 @@ export function TicketDialog({
         <div className="tear">
           <div>
             <strong>{ref}</strong>
-            <p className="minor">Not valid for entry</p>
+            <p className="minor">
+              {pass
+                ? pass.used
+                  ? "Already admitted"
+                  : stale
+                    ? "Refresh unavailable"
+                    : "Live code · refreshes automatically"
+                : "Not valid for entry"}
+            </p>
           </div>
-          {qr ? (
+          {qr && !stale && !pass?.used ? (
             <img alt="Booking QR code" width="105" height="105" src={qr} />
           ) : (
             <div className="qrSpace" aria-label="Creating QR code" />
@@ -315,7 +379,16 @@ export function TicketDialog({
         </div>
       </div>
       {error && <p role="alert">{error}</p>}
-      {pass && (
+      {order.review === "PENDING" && (
+        <p className="notice" role="status">
+          Refund awaiting venue approval. Your ticket remains active until
+          approved.
+        </p>
+      )}
+      {order.review === "DECLINED" && (
+        <p className="notice">Refund declined. Contact the venue for help.</p>
+      )}
+      {pass && !pass.used && !stale && (
         <>
           <p className="codeValue">
             Seat {pass.seat} · <span data-testid="pass">{pass.code}</span>
@@ -335,7 +408,8 @@ export function TicketDialog({
       {ask ? (
         <>
           <p className="notice">
-            Cancel this booking and release all its seats?
+            Request cancellation of all seats? Large refunds need venue
+            approval.
           </p>
           <div className="line">
             <button onClick={() => set(false)}>Keep ticket</button>
@@ -346,15 +420,17 @@ export function TicketDialog({
         </>
       ) : (
         <>
-          <button
-            className="primary"
-            disabled={!qr}
-            onClick={() => window.print()}
-          >
-            <Download size={17} />
-            Print or save ticket
-          </button>
-          {future(fromKey(order.key)) && (
+          {!pass && (
+            <button
+              className="primary"
+              disabled={!qr}
+              onClick={() => window.print()}
+            >
+              <Download size={17} />
+              Print or save ticket
+            </button>
+          )}
+          {!order.review && future(fromKey(order.key)) && (
             <button onClick={() => set(true)} className="cancelLink">
               Cancel booking
             </button>
