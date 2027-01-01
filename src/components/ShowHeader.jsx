@@ -1,7 +1,8 @@
-import { groundFor } from "../venues/cricket/grounds.js";
+import { profileFor } from "../venues/halls/profiles.js";
 import React from "react";
 import {
   Clapperboard,
+  UserRound,
   Music2,
   MapPin,
   Ticket,
@@ -46,7 +47,13 @@ const nav = [
   ["cricket", "Cricket", Cricket],
   ["concert", "Concerts", Music2],
 ];
-export default function ShowHeader({ show, switchShow, onTickets }) {
+export default function ShowHeader({
+  show,
+  switchShow,
+  onTickets,
+  onAccount,
+  accountTitle,
+}) {
   const { id, city, hall, day, time } = show,
     event = getEvent(id),
     cinema = event.kind === "cinema";
@@ -79,9 +86,7 @@ export default function ShowHeader({ show, switchShow, onTickets }) {
                     switchShow(
                       defaultShow(
                         events.find((e) => e.kind === kind).id,
-                        kind === "cricket" && !groundFor(city)
-                          ? "Mumbai"
-                          : city,
+                        !profileFor(kind, city) ? "Mumbai" : city,
                         0,
                         day,
                       ),
@@ -112,6 +117,17 @@ export default function ShowHeader({ show, switchShow, onTickets }) {
               <Ticket size={20} />
               My tickets
             </button>
+            {onAccount && (
+              <button
+                className="accountBtn"
+                aria-label={accountTitle}
+                title={accountTitle}
+                onClick={onAccount}
+              >
+                <UserRound size={17} />
+                <span>{accountTitle}</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -119,7 +135,11 @@ export default function ShowHeader({ show, switchShow, onTickets }) {
         className={
           "hero " +
           id +
-          (id === "cricket" && groundFor(city) ? " realGround" : "")
+          (profileFor(event.kind, city, hall)
+            ? cinema
+              ? " realGround vvPicture"
+              : " realGround"
+            : "")
         }
       >
         <div
@@ -167,8 +187,12 @@ export default function ShowHeader({ show, switchShow, onTickets }) {
               }
               options={halls.map((h, key) => ({
                 key,
-                title: h.name + ", " + cities[city][h.area],
-                sub: screenName(id, key) + " · " + h.format,
+                title:
+                  profileFor("cinema", city, key)?.name ||
+                  h.name + ", " + cities[city][h.area],
+                sub:
+                  profileFor("cinema", city, key)?.area ||
+                  screenName(id, key) + " · " + h.format,
               }))}
             />
             <span className="format">
