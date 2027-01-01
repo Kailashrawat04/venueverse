@@ -1,0 +1,89 @@
+VenueVerse 2.6    Local checks    2027-01-01
+Java 21, PostgreSQL 17, authenticated Redis, Node 24, Chromium, two booking replicas
+Browser passkeys used a virtual CTAP2 authenticator. Stripe used an isolated HTTP fixture.
+Native services ran directly. Docker Compose was checked at configuration level.
+No public site, external email, DDoS, cloud upload or live charge was tested.
+The optional MongoDB, Elasticsearch and BigQuery connections were not rerun for 2.6.
+
+cinema 144 seat IDs and prices match
+cricket 2304 seat IDs and prices match
+concert 1584 seat IDs and prices match
+ℹ tests 45
+ℹ pass 45
+ℹ fail 0
+✓ built in 13.82s
+Brotli assets (bytes) { before: 1437708, after: 394994 }
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.087 s -- in vv.CircuitTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.949 s -- in vv.TransactionsTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.045 s -- in vv.AccountsTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2027-01-01T03:41:27Z
+
+security26
+PASS verified email, single-use verification, session selection and image decoding
+PASS recovery, revoked old sessions and rejected reuse
+PASS emergency lockdown, queue entry, price integrity and per-show limit
+PASS rotated ticket reference, expired QR rejected at admission
+PASS high-value request, independent review, one refund and final settlement
+
+queue26
+PASS waiting order, stable positions, hold enforcement and leaving the queue
+
+migration26
+PASS legacy address sealing and repeat migration
+
+smoke26
+PASS unique cinema, cricket and concert snapshots
+Race 409 409 409 409 409 409 409 409 409 409 200 409 228 ms
+PASS access, admission, origin, CSRF, independent shows and atomic conflict
+PASS signed simulator checkout, idempotency, reissue, scan authorization
+PASS concurrent duplicate scan and cancellation after admission
+PASS complete overlapping group, refund and decline
+PASS operator block and report
+PASS smoke
+
+auth26b
+PASS guest browsing, 7 protected customer endpoints and staff role separation
+PASS validation, duplicate registration, generic login failure, cookie and CSRF rotation
+PASS ownership checks, logout invalidation and persistent ticket history on a second device
+PASS current password required, all sessions revoked, new password accepted, ticket retained
+PASS per-identity login rate limit
+
+upgrade26b
+PASS Brotli asset round trip, opt-out, secure cookie, trace ID and metrics access
+PASS paged summaries, literal title search, invalid bounds, role and password rejection
+PASS concurrent hold deduplication, key mismatch rejection, inventory change and release
+PASS paged ticket codes, isolation, cancellation and refunds
+
+account26
+PASS seat selection through signup and release, private cookie and browser storage checks
+PASS sign out clears both open tabs
+PASS mobile login resumes tickets, password mismatch, password change and re-login, 7 widths
+
+securitybrowser26d
+PASS mobile enrollment, verified passkey assertion, sign-in and layout
+PASS remote session revocation
+PASS individual staff password and pinned passkey
+
+grounds26
+PASS Mumbai, Delhi, Ahmedabad 2304 seats each, independent holds, duplicate rejection and release on 101-A1
+
+browser26
+PASS isolated buyers, held seat A7 and alternative suggestions
+PASS restored hold, pending payment reload, QR and refund
+PASS venue tabs, concert stage and mobile width
+
+data26
+PASS Redis hold across devices, owner separation, latest hold and release
+PASS operator-only sales, paid and refunded totals in paise, no private fields
+
+isolation26
+psql:qa/isolation.sql:42: NOTICE:  PASS 5 runtime roles, 20 cross-schema boundaries, account, order, backup and audit restrictions
+
+encrypted26
+PASS encrypted backup decrypted to an identical archive
+
+lastrestore26
+psql:qa/isolation.sql:42: NOTICE:  PASS 5 runtime roles, 20 cross-schema boundaries, account, order, backup and audit restrictions
+Restored into an isolated database in 1 seconds. Snapshot totals matched.
