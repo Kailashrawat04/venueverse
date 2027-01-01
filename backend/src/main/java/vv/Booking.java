@@ -206,6 +206,10 @@ where s.id=? group by s.id
               if (pair.getValue().path("title").asText().toLowerCase(Locale.ROOT).contains(query))
                 matches.add(pair.getKey());
             });
+    if (j.path("matches").isArray()) {
+      matches.clear();
+      for (var id : j.get("matches")) if (schedule.has(id.asText())) matches.add(id.asText());
+    }
     return page.response(
         db.queryForList(
             """
@@ -262,8 +266,10 @@ select id,kind,layout,free,status from labeled where (? in ('','All') or status=
         clock = o.containsKey("asof") ? (long) o.get("asof") : now();
     if (status.equals("HELD") && deadline <= clock) status = "EXPIRED";
     var out = new LinkedHashMap<String, Object>();
+    if (o.get("review") != null) out.put("review", o.get("review"));
     out.put("ticket", o.get("id"));
     out.put("status", status);
+    out.put("hostedPayment", "stripe".equals(env("VV_PAYMENT", "simulator")));
     out.put("seats", o.get("seats").toString().split(","));
     out.put("amount", o.get("amount"));
     out.put("currency", "INR");
@@ -334,6 +340,24 @@ select id,kind,layout,free,status from labeled where (? in ('','All') or status=
                   a.id(),
                   clock);
           check(count + rows.size() <= 8, 429, "Eight held seats per buyer");
+          int purchased =
+              db.queryForObject(
+                  "select coalesce(sum(cardinality(string_to_array(seats,','))),0) from orders"
+                      + " where actor=? and show_id=? and (status='CONFIRMED' or (status in"
+                      + " ('HELD','PENDING') and expires>clock_timestamp()))",
+                  Integer.class,
+                  a.id(),
+                  id);
+          check(purchased + rows.size() <= 8, 429, "Eight tickets per account for this show.");
+          check(
+              db.queryForObject(
+                      "select count(*) from orders where actor=? and created>now()-interval '5"
+                          + " minutes'",
+                      Integer.class,
+                      a.id())
+                  < 12,
+              429,
+              "Too many holds. Try again in five minutes.");
           int total = 0;
           List<String> lost = new ArrayList<>();
           // Read owners after taking all locks, so a competing transaction's commit is visible.
@@ -412,7 +436,11 @@ where i.show_id=? and i.seat=any(string_to_array(?,','))
     fields(j, "id", "amount", "currency", "retry", "mode");
     String ref = uuid(j, "id"), retry = uuid(j, "retry"), mode = str(j, "mode");
     check(
-        Set.of("success", "decline", "slow", "late").contains(mode), 400, "Invalid simulator mode");
+        "stripe".equals(env("VV_PAYMENT", "simulator"))
+            ? mode.equals("stripe")
+            : Set.of("success", "decline", "slow", "late").contains(mode),
+        400,
+        "Invalid payment mode");
     return atomic(
         () -> {
           var o = order(ref, a);
@@ -564,12 +592,64 @@ from selected left join passes on passes.order_id=selected.id order by created d
                   "select * from tickets where order_id=? and not revoked order by seat for update",
                   ref);
           check(codes.stream().noneMatch(t -> t.get("used_at") != null), 409, "Already admitted");
-          if (cancel) refund(o, c.actor().trace());
+          if (cancel
+              && (int) o.get("amount")
+                  >= Integer.parseInt(env("VV_REFUND_REVIEW_PAISE", "500000"))) {
+            check(
+                !"DECLINED".equals(o.get("review")),
+                409,
+                "Request declined. Contact venue support.");
+            db.update("update orders set review='PENDING' where id=? and review is null", ref);
+            audit(c.actor(), "REFUND_REQUEST", ref, "Pending review");
+          } else if (cancel) refund(o, c.actor().trace());
           else
             db.update(
                 "update tickets set code=gen_random_uuid()::text where order_id=? and not revoked",
                 ref);
           return view(order(ref, c.actor()));
+        });
+  }
+
+  @PostMapping("/v/refunds")
+  public Object reviews(@RequestBody Command c) {
+    Actor a = c.actor();
+    a.require("operator");
+    var j = c.data();
+    fields(j, "id", "decision");
+    return atomic(
+        () -> {
+          if (!j.isEmpty()) {
+            String ref = uuid(j, "id"), decision = str(j, "decision");
+            check(Set.of("APPROVED", "DECLINED").contains(decision), 400, "Invalid decision");
+            var o =
+                one(
+                    "select * from orders where id=? and review='PENDING' and status='CONFIRMED'"
+                        + " for update",
+                    ref);
+            check(
+                !a.id().equals(o.get("actor")), 403, "Another operator must review this request.");
+            if (decision.equals("APPROVED")) {
+              var show = show((String) o.get("show_id"));
+              check(time(show, "starts") > now() + 1800000, 409, "Approval window closed.");
+              var tickets =
+                  db.queryForList(
+                      "select used_at from tickets where order_id=? and not revoked order by seat"
+                          + " for update",
+                      ref);
+              check(
+                  !tickets.isEmpty() && tickets.stream().allMatch(x -> x.get("used_at") == null),
+                  409,
+                  "Ticket already used or revoked.");
+              refund(o, a.trace());
+            }
+            db.update("update orders set review=? where id=?", decision, ref);
+            audit(a, "REFUND_" + decision, ref, "Staff decision");
+          }
+          return of(
+              "items",
+              db.queryForList(
+                  "select id,show_id,amount,seats from orders where review='PENDING' and"
+                      + " status='CONFIRMED' order by created limit 50"));
         });
   }
 
