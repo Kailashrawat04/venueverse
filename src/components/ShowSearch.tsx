@@ -9,8 +9,14 @@ import {
 import { api } from "../booking/live";
 import { art, clock, fromKey, getEvent, venue } from "../data/catalog.js";
 
-type Show = { id: string; kind: string; free: number; status: string };
-type Results = { items: Show[]; hasMore: boolean };
+type Show = {
+  title?: string;
+  id: string;
+  kind: string;
+  free: number;
+  status: string;
+};
+type Results = { search?: string; items: Show[]; hasMore: boolean };
 type Browse = {
   city: string;
   day: string;
@@ -127,6 +133,11 @@ export function ShowSearch({ city, day, kind, choose }: Browse) {
           ))}
         </select>
       </div>
+      {data?.search === "literal" && q.trim() && (
+        <small>
+          Showing exact text matches while spelling suggestions are offline.
+        </small>
+      )}
       <div className="showResults" aria-live="polite">
         {error ? (
           <div className="emptyShows">
@@ -171,7 +182,7 @@ export function ShowSearch({ city, day, kind, choose }: Browse) {
                   alt=""
                 />
                 <span>
-                  <strong>{getEvent(next.id)?.title}</strong>
+                  <strong>{row.title || getEvent(next.id)?.title}</strong>
                   <small>{venue(next)}</small>
                   <span>
                     {clock(next.time)} ·{" "}
