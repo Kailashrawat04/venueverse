@@ -1,0 +1,52 @@
+[
+  {
+    "name": "sale_day",
+    "type": "DATE",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "event_id",
+    "type": "STRING",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "city",
+    "type": "STRING",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "currency",
+    "type": "STRING",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "paid_count",
+    "type": "INTEGER",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "refund_count",
+    "type": "INTEGER",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "gross_paise",
+    "type": "INTEGER",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "refund_paise",
+    "type": "INTEGER",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "net_paise",
+    "type": "INTEGER",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "snapshot_at",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED"
+  }
+]
