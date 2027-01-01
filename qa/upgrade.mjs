@@ -71,7 +71,9 @@ assert.equal(
 await a.api("shows?page=0", undefined, 400);
 await a.api("bookings?size=51", undefined, 400);
 await a.api("operator", { show, action: "report" }, 403);
-await a.api("session", { role: "operator", show, pin: "invalid-key" }, 403);
+await (
+  await session(false)
+).api("session", { role: "operator", show, pin: "invalid-key" }, 403);
 console.log(
   "PASS paged summaries, literal title search, invalid bounds, role and password rejection",
 );
