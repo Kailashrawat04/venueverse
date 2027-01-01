@@ -3,7 +3,7 @@ import { session, id, wait } from "./http.mjs";
 const count = Number(process.env.CONTENDERS || 20);
 const show = id("orbit", process.env.SMOKE_CITY || "Delhi"),
   second = id("tide", process.env.SMOKE_CITY || "Delhi");
-const users = await Promise.all(Array.from({ length: count }, session));
+const users = await Promise.all(Array.from({ length: count }, () => session()));
 const [first, b] = users;
 for (const [key, num] of [
   [show, 144],
@@ -65,7 +65,7 @@ console.log(
   "PASS signed simulator checkout, idempotency, reissue, scan authorization",
 );
 if (process.env.GATE_PIN) {
-  const staff = await session();
+  const staff = await session(false);
   await staff.api("session", {
     show,
     role: "scanner",
@@ -116,7 +116,7 @@ await b.api("checkout", b.pay(decline, "decline"), 202);
 await b.until(decline, "DECLINED");
 console.log("PASS complete overlapping group, refund and decline");
 if (process.env.STAFF_PIN) {
-  const op = await session();
+  const op = await session(false);
   await op.api("session", {
     role: "operator",
     show,
