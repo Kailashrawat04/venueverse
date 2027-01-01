@@ -1,15 +1,30 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { StadiumTour } from "./Tour.jsx";
-import { groundFor } from "./grounds.js";
+import { profiles } from "../halls/profiles.js";
 import { allSeats, unavailable } from "../../data/layout.js";
 import "../../styles.css";
-const layout = allSeats("cricket");
+const query = new URLSearchParams(location.search);
 function App() {
-  const [ground, go] = useState(
-    groundFor(new URLSearchParams(location.search).get("stadium")) ||
-      groundFor("Mumbai"),
+  const [kind, change] = useState(
+    query.has("stadium")
+      ? "cricket"
+      : query.has("concert")
+        ? "concert"
+        : "cinema",
   );
+  const [city, go] = useState(
+    ["Mumbai", "Delhi", "Ahmedabad"].find((name) =>
+      [
+        query.get("stadium"),
+        query.get("concert"),
+        query.get("cinema"),
+      ].includes(name),
+    ) || "Mumbai",
+  );
+  const [stage, setStage] = useState("arena");
+  const ground = profiles[kind][city];
+  const layout = useMemo(() => allSeats(kind), [kind]);
   const [chosen, choose] = useState([]),
     [seconds, count] = useState(0);
   const blocked = useMemo(
@@ -40,7 +55,28 @@ function App() {
           </svg>
           VenueVerse
         </strong>
-        <span>3D stadium tour</span>
+        <span>Seat explorer</span>
+        <div role="group" className="vvMode" aria-label="Venue type">
+          {[
+            ["cinema", "Cinema"],
+            ["concert", "Concerts"],
+            ["cricket", "Cricket"],
+          ].map(([id, text]) => (
+            <button
+              key={id}
+              aria-pressed={id === kind}
+              disabled={holding}
+              onClick={() => {
+                if (id !== kind) {
+                  change(id);
+                  choose([]);
+                }
+              }}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
         <small>Offline demo</small>
       </div>
       {holding && (
@@ -50,7 +86,9 @@ function App() {
         </div>
       )}
       <StadiumTour
-        key={ground.city}
+        key={kind + ground.city + (kind === "concert" ? stage : "")}
+        stage={stage}
+        setStage={setStage}
         ground={ground}
         layout={layout}
         chosen={chosen}
@@ -60,7 +98,7 @@ function App() {
         holding={holding}
         chooseCity={(name) => {
           choose([]);
-          go(groundFor(name));
+          go(name);
         }}
         onSeat={(s) => {
           if (holding || blocked.has(s.id)) return;
