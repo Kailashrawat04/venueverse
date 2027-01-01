@@ -199,4 +199,87 @@ class TransactionsTest {
     payment.intent(refund);
     assertEquals(1, payment.db.queryForObject("select count(*) from refunds", Integer.class));
   }
+
+  @Test
+  void hostedCheckoutAndRefundAgainstLocalProvider() throws Exception {
+    Payment p = setup(new Payment(), "payment");
+    String ref = Core.uid(), actor = Core.uid();
+    p.db.update(
+        "insert into attempts(ref,show_id,actor,amount,currency,mode,trace,due,version,hold_until)"
+            + " values(?,?,?,25000,'INR','stripe',?,now(),1,?)",
+        ref,
+        "screen",
+        actor,
+        Core.uid(),
+        System.currentTimeMillis() + 300000);
+    var test = new StripeCheckout(p, "sk_test_" + "local", "https://localhost", false);
+    String old = com.stripe.Stripe.getApiBase();
+    var server =
+        com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+    var keys = new java.util.concurrent.ConcurrentLinkedQueue<String>();
+    server.createContext(
+        "/v1/",
+        x -> {
+          String path = x.getRequestURI().getPath();
+          boolean create = path.equals("/v1/checkout/sessions");
+          var key = x.getRequestHeaders().getFirst("Idempotency-Key");
+          if (key != null) keys.add(key);
+          x.getRequestBody().readAllBytes();
+          String body =
+              path.equals("/v1/refunds")
+                  ? "{\"object\":\"refund\",\"id\":\"re_local\",\"status\":\"succeeded\",\"payment_intent\":\"pi_local\",\"currency\":\"inr\",\"amount\":25000}"
+                  : "{\"id\":\"cs_local\",\"object\":\"checkout.session\",\"livemode\":false,\"url\":\"https://checkout.stripe.com/local\",\"client_reference_id\":\""
+                      + ref
+                      + "\",\"mode\":\"payment\",\"amount_total\":25000,\"currency\":\"inr\",\"payment_intent\":\"pi_local\",\"status\":\""
+                      + (create ? "open" : "complete")
+                      + "\",\"payment_status\":\""
+                      + (create ? "unpaid" : "paid")
+                      + "\"}";
+          byte[] bytes = body.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+          x.getResponseHeaders().set("Content-Type", "application/json");
+          x.sendResponseHeaders(200, bytes.length);
+          x.getResponseBody().write(bytes);
+          x.close();
+        });
+    try {
+      server.start();
+      com.stripe.Stripe.overrideApiBase("http://127.0.0.1:" + server.getAddress().getPort());
+      var a = p.one("select * from attempts");
+      test.reconcile(a, ref);
+      assertEquals("PENDING", p.one("select * from attempts").get("status"));
+      var pending = p.one("select * from attempts");
+      assertThrows(
+          ResponseStatusException.class,
+          () -> {
+            var mismatch = new HashMap<>(pending);
+            mismatch.put("amount", 23000);
+            test.reconcile(mismatch, ref);
+          });
+      test.reconcile(pending, ref);
+      test.reconcile(pending, ref);
+      assertEquals("PAID", p.one("select * from attempts").get("status"));
+      test.enqueueRefund(ref);
+      test.refund(p.one("select * from attempts"), ref);
+      assertEquals(List.of("vv-checkout-" + ref, "vv-return-" + ref), List.copyOf(keys));
+      assertEquals(
+          List.of("PAID", "REFUNDED"),
+          p.db.queryForList("select kind from outbox order by kind", String.class));
+      assertEquals(1, p.db.queryForObject("select count(*) from refunds", Integer.class));
+    } finally {
+      com.stripe.Stripe.overrideApiBase(old);
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void profileImageIsDecodedAndRewritten() throws Exception {
+    var source =
+        new java.awt.image.BufferedImage(32, 80, java.awt.image.BufferedImage.TYPE_INT_RGB);
+    var bytes = new java.io.ByteArrayOutputStream();
+    javax.imageio.ImageIO.write(source, "png", bytes);
+    byte[] jpg = Avatar.clean(Base64.getEncoder().encodeToString(bytes.toByteArray()));
+    assertEquals(128, javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(jpg)).getWidth());
+    assertThrows(ResponseStatusException.class, () -> Avatar.clean("invalid"));
+    assertThrows(ResponseStatusException.class, () -> Avatar.clean("a".repeat(56000)));
+  }
 }
