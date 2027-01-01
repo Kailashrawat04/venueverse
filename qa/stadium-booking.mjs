@@ -1,3 +1,4 @@
+import { register } from "./signup.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { origin } from "./http.mjs";
@@ -18,6 +19,7 @@ try {
       errors.push("API " + r.status());
   });
   await p.goto(origin + "/?stadium=Mumbai");
+  await register(p);
   const wait = (mode) =>
     p
       .locator('.cWorld[data-rendered="' + mode + '"][data-motion="idle"]')
