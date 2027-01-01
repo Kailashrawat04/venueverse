@@ -336,3 +336,38 @@ html {
     transform: translateY(0);
   }
 }
+
+.vvSales {
+  display: grid;
+  gap: 12px;
+}
+.vvSales .outline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+.vvSales h3 {
+  margin: 4px 0 0;
+}
+.dailySales {
+  max-height: 220px;
+  overflow: auto;
+}
+.dailySales > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+}
+.dailySales small {
+  display: block;
+  color: var(--soft);
+  font-size: 12px;
+}
+.vvSales .stats b {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
