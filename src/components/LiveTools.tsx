@@ -1,7 +1,16 @@
+import { config, ControlPanel, passkey } from "./Security";
+import { Sales } from "./Sales";
 import { ShowSearch } from "./ShowSearch";
 import React, { useEffect, useState } from "react";
 import { Modal } from "./Picker.jsx";
-import { api, account, asShow, Session, Inventory } from "../booking/live";
+import {
+  api,
+  account,
+  asShow,
+  useIdentity,
+  Session,
+  Inventory,
+} from "../booking/live";
 import { clock, fromKey, getEvent, showDate, money } from "../data/catalog.js";
 import { allSeats } from "../data/layout.js";
 import { ShieldCheck, CalendarRange, Radio, Accessibility } from "lucide-react";
@@ -23,7 +32,7 @@ export function LiveTools({
 }: Props) {
   const [dialog, open] = useState(""),
     [feedback, set] = useState("");
-  const [user, login] = useState<Session>(),
+  const user = useIdentity(),
     [pin, enter] = useState(""),
     [seat, edit] = useState(""),
     [time, at] = useState("12:00"),
@@ -41,10 +50,13 @@ export function LiveTools({
       ),
     ),
   );
+  const [staffPassword, setStaffPassword] = useState("");
+  const [dev, local] = useState(false);
   const role = user?.role;
   useEffect(() => {
     account()
-      .then(login)
+      .then(() => config())
+      .then((c) => local(c.local))
       .catch((e) => set(err(e)));
   }, [show]);
   async function run(fn: () => Promise<void>) {
@@ -67,7 +79,7 @@ export function LiveTools({
   }
   function signin(role: string) {
     run(async () => {
-      login(await api<Session>("session", { role, pin, show }));
+      await api<Session>("session", { role, pin, show });
       enter("");
       set("");
       sessionStorage.removeItem("vv:last");
@@ -106,29 +118,61 @@ export function LiveTools({
       : inventory?.inventory.find((r) => r[0] === seat)?.[2];
   const staff = (
     <>
-      {role === "buyer" ? (
+      {role === "guest" ? (
         <>
           <p>
-            Use a separate browser profile for staff. Changing roles ends this
-            guest session.
+            Sign in with the passkey approved by your venue and your individual
+            password.
           </p>
           <label>
-            Local staff PIN
+            Staff password
             <input
               type="password"
-              value={pin}
-              onChange={(e) => enter(e.target.value)}
+              autoComplete="current-password"
+              value={staffPassword}
+              onChange={(e) => setStaffPassword(e.target.value)}
             />
           </label>
-          <button className="primary" onClick={() => signin("operator")}>
-            Operator sign in
+          <button
+            disabled={!staffPassword}
+            className="primary"
+            onClick={() =>
+              run(async () => {
+                await passkey("staff", staffPassword);
+                setStaffPassword("");
+                set("");
+                refresh();
+              })
+            }
+          >
+            Verify staff passkey
           </button>
-          <button className="outline" onClick={() => signin("scanner")}>
-            Gate sign in for this show
-          </button>
+          {dev && (
+            <>
+              <p>
+                Staff access is separate from customer accounts. Use the PIN
+                generated for this installation.
+              </p>
+              <label>
+                Local staff PIN
+                <input
+                  type="password"
+                  value={pin}
+                  onChange={(e) => enter(e.target.value)}
+                />
+              </label>
+              <button className="primary" onClick={() => signin("operator")}>
+                Operator sign in
+              </button>
+              <button className="outline" onClick={() => signin("scanner")}>
+                Gate sign in for this show
+              </button>
+            </>
+          )}
         </>
       ) : role === "operator" ? (
         <>
+          <ControlPanel />
           <label>
             Seat ID
             <input
@@ -179,6 +223,7 @@ export function LiveTools({
               ))}
             </div>
           )}
+          <Sales />
           <details>
             <summary>Schedule another show</summary>
             <label>
@@ -257,9 +302,16 @@ export function LiveTools({
           </button>
         </>
       ) : null}
-      {role && role !== "buyer" && (
-        <button className="outline" onClick={() => signin("buyer")}>
-          Return to a new guest session
+      {role && role !== "buyer" && role !== "guest" && (
+        <button
+          className="outline"
+          onClick={() =>
+            run(async () => {
+              await api("session", undefined, "DELETE");
+            })
+          }
+        >
+          Sign out of staff account
         </button>
       )}
     </>
@@ -287,10 +339,12 @@ export function LiveTools({
           <CalendarRange size={16} />
           Shows
         </button>
-        <button onClick={() => launch("staff")}>
-          <ShieldCheck size={16} />
-          {role === "buyer" ? "Staff" : role || "Staff"}
-        </button>
+        {role !== "buyer" && (
+          <button onClick={() => launch("staff")}>
+            <ShieldCheck size={16} />
+            {role === "guest" ? "Staff" : role || "Staff"}
+          </button>
+        )}
       </div>
       {dialog && (
         <Modal
@@ -301,7 +355,10 @@ export function LiveTools({
                 ? "Active shows"
                 : "Accessible places"
           }
-          close={() => open("")}
+          close={() => {
+            enter("");
+            open("");
+          }}
         >
           <div className="vvform">
             <p>
