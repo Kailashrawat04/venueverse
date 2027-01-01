@@ -23,30 +23,67 @@ import redis.clients.jedis.JedisPooled;
 @ConditionalOnProperty(name = "unit", havingValue = "gateway")
 class Gateway extends Core {
   final JedisPooled redis = new JedisPooled(URI.create(env("REDIS_URL", "redis://redis:6379")));
+  final boolean extended = "true".equals(System.getenv("VV_DATA_STACK"));
   final Staff staff = new Staff();
+  final Accounts accounts = new Accounts(staff);
   final String origin = System.getenv("ORIGIN");
+  final Protection security = new Protection(this);
+  final Admission queue = new Admission(this);
   static final String COOKIE = "__Host-vv";
 
   String sid(String cookies) {
     if (cookies != null)
       for (String c : cookies.split(";"))
-        if (c.strip().startsWith(COOKIE + "=")) return c.strip().substring(COOKIE.length() + 1);
+        if (c.strip().startsWith(COOKIE + "=")) {
+          var raw = c.strip().substring(COOKIE.length() + 1);
+          return raw.matches("[A-Za-z0-9_-]{43}") ? Accounts.fingerprint(raw) : "";
+        }
     return "";
   }
 
   Map<String, Object> session(String token) {
-    var rows = db.queryForList("select * from sessions where sid=? and expires>now()", token);
-    return rows.isEmpty() ? null : rows.getFirst();
+    if (token.isEmpty()) return null;
+    var rows =
+        db.queryForList(
+            "select s.*,a.email,a.address_box,a.verified from sessions s left join accounts a on"
+                + " s.actor=a.id and s.privilege='buyer' where s.sid=? and s.expires>now() and"
+                + " (s.privilege in ('guest','operator','scanner') or a.id is not null)",
+            token);
+    if (rows.isEmpty()) return null;
+    // Read the live session secret from Redis. PostgreSQL owns identity and revocation.
+    var row = rows.getFirst();
+    if (row.get("email") != null) row.put("email", accounts.contacts.address(row));
+    if (Set.of("operator", "scanner").contains(row.get("privilege"))) {
+      if (row.get("actor").toString().startsWith("local-")) {
+        if (!security.local) return null;
+      } else if (db.queryForList(
+              "select 1 from employees e join passkeys k on k.owner_id=e.owner_id and"
+                  + " k.credential=e.credential where not k.disabled and e.owner_id=? and"
+                  + " e.privilege=? and e.assignment is not distinct from ?",
+              row.get("actor"),
+              row.get("privilege"),
+              row.get("assignment"))
+          .isEmpty()) return null;
+    }
+    try {
+      String csrf = redis.get("vv:session:" + token);
+      if (csrf == null || !Accounts.fingerprint(csrf).equals(row.get("csrf"))) return null;
+      row.put("csrf", csrf);
+      return row;
+    } catch (redis.clients.jedis.exceptions.JedisException ex) {
+      throw new ResponseStatusException(
+          HttpStatus.SERVICE_UNAVAILABLE, "Session store unavailable");
+    }
   }
 
   void throttle(String k, long max) {
     try {
-      String key = "limit:" + k + ":" + System.currentTimeMillis() / 60000;
+      String key = "limit:" + k;
       long n =
           (Long)
               redis.eval(
                   "local count=redis.call('INCR',KEYS[1]); if count==1 then"
-                      + " redis.call('EXPIRE',KEYS[1],70) end; return count",
+                      + " redis.call('EXPIRE',KEYS[1],60) end; return count",
                   List.of(key),
                   List.of());
       check(n <= max, 429, "Too many requests. Wait a minute.");
@@ -55,20 +92,145 @@ class Gateway extends Core {
     }
   }
 
-  Object login(String prev, String actor, String role, String assignment, HttpServletResponse res) {
-    String token = uid(), csrf = uid();
-    db.update("delete from sessions where sid=? or expires<now()", prev);
-    db.update(
-        "insert into sessions values(?,?,?,?,now()+interval '45 minutes',?)",
-        token,
-        actor,
-        role,
-        csrf,
-        assignment);
+  Object login(
+      String prev,
+      java.util.function.Supplier<String> identity,
+      String role,
+      String assignment,
+      HttpServletResponse res,
+      String trace) {
+    String raw = Accounts.secret(), token = Accounts.fingerprint(raw), csrf = Accounts.secret();
+    Object result =
+        tx.execute(
+            status -> {
+              if (!prev.isEmpty()) {
+                int consumed =
+                    db.update("delete from sessions where sid=? and expires>now()", prev);
+                check(consumed == 1, 401, "Session changed. Refresh the page.");
+              }
+              String actor = identity.get();
+              db.update(
+                  "insert into sessions(sid,actor,privilege,csrf,expires,assignment,device_label)"
+                      + " values(?,?,?,?,now()+interval '45 minutes',?,?)",
+                  token,
+                  actor,
+                  role,
+                  Accounts.fingerprint(csrf),
+                  assignment,
+                  security.device());
+              try {
+                redis.setex("vv:session:" + token, 2700, csrf);
+              } catch (redis.clients.jedis.exceptions.JedisException ex) {
+                throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE, "Session store unavailable");
+              }
+              if (!role.equals("guest")) audit(actor, "login-" + role, 200, trace);
+              return info(session(token));
+            });
+    forget(prev);
     res.setHeader(
         "Set-Cookie",
-        COOKIE + "=" + token + "; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=2700");
-    return info(session(token));
+        COOKIE + "=" + raw + "; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=2700");
+    return result;
+  }
+
+  void forget(String token) {
+    if (token.isEmpty()) return;
+    try {
+      redis.del("vv:session:" + token);
+    } catch (redis.clients.jedis.exceptions.JedisException ex) {
+      metrics.counter("vv.session.cleanup.failed").increment();
+    }
+  }
+
+  void audit(String actor, String operation, int code, String trace) {
+    db.update(
+        "insert into audit(actor,operation,outcome,trace) values(?,?,?,?)",
+        actor,
+        operation,
+        code,
+        trace);
+  }
+
+  @Scheduled(fixedDelay = 60000)
+  void expire() {
+    db.update("delete from sessions where expires<=now()");
+  }
+
+  Object signOut(HttpServletResponse res) {
+    res.setHeader("Set-Cookie", COOKIE + "=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0");
+    return of("signedOut", true);
+  }
+
+  void limitLogin(HttpServletRequest req, String path, String email) {
+    throttle("auth-ip:" + req.getRemoteAddr(), 40);
+    throttle("auth-id:" + path + ":" + Accounts.fingerprint(email), 8);
+  }
+
+  Object customer(
+      HttpServletRequest req,
+      HttpServletResponse res,
+      Actor a,
+      String path,
+      String token,
+      ObjectNode j,
+      Map<String, Object> s) {
+    boolean change = path.equals("/auth/password");
+    if (change) {
+      a.require("buyer");
+      fields(j, "password", "newPassword");
+    } else {
+      a.require("guest");
+      fields(j, "email", "password");
+    }
+    boolean signup = path.equals("/auth/signup");
+    String email = change ? s.get("email").toString() : Accounts.email(j);
+    limitLogin(req, path, email);
+    if (!change) security.challenge(req);
+    String pass = Accounts.password(j, "password", email, signup);
+    String hash = signup ? staff.hash(pass) : accounts.verify(db, email, pass);
+    if (change) {
+      String replacement = Accounts.password(j, "newPassword", email, true);
+      check(!pass.equals(replacement), 400, "Choose a different password.");
+      String updated = staff.hash(replacement);
+      var revoked =
+          tx.execute(
+              status -> {
+                int count =
+                    db.update(
+                        "update accounts set password_hash=? where id=? and password_hash=?",
+                        updated,
+                        a.id(),
+                        hash);
+                check(count == 1, 401, "Sign in again.");
+                audit(a.id(), "password-changed", 200, a.trace());
+                return db.queryForList(
+                    "delete from sessions where actor=? returning sid", String.class, a.id());
+              });
+      revoked.forEach(this::forget);
+      security.message(email, "Password changed", "You have been signed out on all devices.");
+      return signOut(res);
+    }
+    var result =
+        login(
+            token,
+            () -> {
+              String id = accounts.identify(db, email, hash, signup);
+              if (signup) audit(id, "signup", 200, a.trace());
+              return id;
+            },
+            "buyer",
+            null,
+            res,
+            a.trace());
+    if (!signup
+        && Boolean.TRUE.equals(
+            db.queryForObject(
+                "select verified from accounts where email in (?,?)",
+                Boolean.class,
+                accounts.contacts.index(email),
+                email))) security.notifyLogin(email, "customer");
+    return result;
   }
 
   Object info(Map<String, Object> s) {
@@ -79,6 +241,11 @@ class Gateway extends Core {
       check(false, 503, "Waiting room temporarily closed");
     }
     return of(
+        "remainingMs",
+        Math.max(
+            0L, ((java.sql.Timestamp) s.get("expires")).getTime() - System.currentTimeMillis()),
+        "email",
+        Objects.toString(s.get("email"), ""),
         "csrf",
         s.get("csrf"),
         "role",
@@ -116,7 +283,7 @@ class Gateway extends Core {
       var s = session(token);
       if (path.equals("/session") && method.equals("GET")) {
         throttle("join:" + req.getRemoteAddr(), Integer.parseInt(env("JOIN_LIMIT", "240")));
-        return s == null ? login(token, uid(), "buyer", null, res) : info(s);
+        return s == null ? login("", Core::uid, "guest", null, res, trace) : info(s);
       }
       check(s != null, 401, "Session expired. Refresh the page.");
       actor = s.get("actor").toString();
@@ -136,10 +303,23 @@ class Gateway extends Core {
         check(body.isObject(), 400, "Expected object");
         j.setAll((ObjectNode) body);
       }
+      if (path.startsWith("/security/"))
+        return security.route(path.substring(10), req, res, a, token, s, j);
+      if (method.equals("POST")
+          && Set.of("/holds", "/checkout", "/operator", "/shows", "/refunds", "/scans", "/queue")
+              .contains(path))
+        check(!security.locked(), 503, "Venue operations are paused. Please try again later.");
+      if (method.equals("POST") && path.matches("/bookings/[^/]+/(cancel|reissue)"))
+        check(!security.locked(), 503, "Venue operations are paused.");
+      if (method.equals("POST")
+          && Set.of("/auth/login", "/auth/signup", "/auth/password").contains(path)) {
+        return customer(req, res, a, path, token, j, s);
+      }
       if (method.equals("POST") && path.equals("/session")) {
+        a.require("guest");
+        check(security.local, 403, "Use your staff passkey and password.");
         fields(j, "role", "pin", "show");
         String role = str(j, "role");
-        if (role.equals("buyer")) return login(token, uid(), "buyer", null, res);
         throttle("login:" + req.getRemoteAddr(), 15);
         boolean op = role.equals("operator");
         String show = str(j, "show");
@@ -147,18 +327,22 @@ class Gateway extends Core {
             (op || role.equals("scanner")) && staff.matches(op, str(j, "pin")),
             403,
             "Invalid staff access");
-        db.update(
-            "insert into audit(actor,operation,outcome,trace) values(?,?,200,?)",
-            actor,
-            "login-" + role,
-            trace);
-        return login(token, "local-" + role, role, op ? null : show, res);
+        return login(token, () -> "local-" + role, role, op ? null : show, res, trace);
       }
       if (method.equals("DELETE") && path.equals("/session")) {
         db.update("delete from sessions where sid=?", token);
-        res.setHeader(
-            "Set-Cookie", COOKIE + "=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0");
-        return of("signedOut", true);
+        forget(token);
+        audit(actor, "logout", 200, trace);
+        return signOut(res);
+      }
+      if (path.matches("/(bookings|holds|checkout|cart)(/.*)?")) {
+        check(!a.role().equals("guest"), 401, "Sign in to book or view tickets.");
+        a.require("buyer");
+      }
+      if (path.equals("/cart") && method.equals("GET")) return cart(a);
+      if (path.equals("/sales") && method.equals("GET")) {
+        a.require("operator");
+        return post("payment", "/sales", new Command(a, json.createObjectNode()));
       }
       if (method.equals("GET") && path.matches("/shows/[^/]+/seats")) {
         String id = path.split("/")[2];
@@ -182,11 +366,44 @@ class Gateway extends Core {
           check(value.length() <= 80, 400, "Search is too long");
           j.put(key, value);
         }
-        return post("booking", "/v/browse", new Command(a, j));
+        j.remove("matches");
+        JsonNode discovery = null;
+        if (extended) {
+          try {
+            discovery = post("catalog", "/v/discover", new Command(a, j));
+            j.set("matches", discovery.path("ids"));
+          } catch (ResponseStatusException unavailable) {
+            metrics.counter("vv.catalogue.fallback").increment();
+          }
+        }
+        var pageData = (ObjectNode) post("booking", "/v/browse", new Command(a, j));
+        if (extended) {
+          pageData.put("search", discovery == null ? "literal" : discovery.path("search").asText());
+          pageData.put(
+              "catalogue", discovery == null ? "snapshot" : discovery.path("catalogue").asText());
+          if (discovery != null)
+            for (var item : pageData.path("items")) {
+              String event = item.path("id").asText().split("~")[0];
+              if (discovery.path("titles").has(event))
+                ((ObjectNode) item).put("title", discovery.path("titles").get(event).asText());
+            }
+        }
+        return pageData;
       }
       if (method.equals("POST") && path.equals("/shows")) {
         a.require("operator");
         return post("catalog", "/v/prepare", new Command(a, j));
+      }
+      if (Set.of("/holds", "/checkout", "/queue").contains(path)) a.require("buyer");
+      if (!security.local && Set.of("/holds", "/checkout", "/queue").contains(path))
+        check(
+            Boolean.TRUE.equals(s.get("verified")),
+            403,
+            "Verify your email under My account → Security before booking.");
+      if (path.equals("/queue") && method.equals("POST")) {
+        a.require("buyer");
+        fields(j, "show", "leave");
+        return of("position", queue.position(str(j, "show"), actor, j.path("leave").asBoolean()));
       }
       String target;
       if (path.equals("/holds") && method.equals("POST")) {
@@ -201,6 +418,7 @@ class Gateway extends Core {
         }
         if (req.getHeader("Idempotency-Key") != null)
           j.put("holdKey", req.getHeader("Idempotency-Key"));
+        check(queue.position(str(j, "show"), actor, false) == 0, 429, "Please wait for your turn.");
         target = "hold";
       } else if (path.matches("/holds/[^/]+") && method.equals("DELETE")) {
         target = "release";
@@ -217,26 +435,98 @@ class Gateway extends Core {
         j.put("id", path.split("/")[2]);
       } else if (path.equals("/scans") && method.equals("POST")) {
         a.require("scanner");
+        check(str(j, "show").equals(a.assignment()), 403, "Wrong event");
+        queue.resolve(j);
         target = "scan";
+      } else if (path.equals("/refunds") && method.equals("POST")) {
+        a.require("operator");
+        target = "refunds";
       } else if (path.equals("/operator") && method.equals("POST")) {
         a.require("operator");
         target = "admin";
       } else throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown endpoint");
       var result = post("booking", "/v/" + target, new Command(a, j));
+      queue.rotate(result);
+      if (target.equals("detail")
+          && result.path("hostedPayment").asBoolean()
+          && "PENDING".equals(result.path("status").asText())
+          && !security.locked()) {
+        var hosted = post("payment", "/checkout-url", new Command(a, j));
+        if (hosted.path("url").asText().startsWith("https://checkout.stripe.com/"))
+          ((ObjectNode) result).put("paymentUrl", hosted.get("url").asText());
+      }
+      if (write) audit(actor, "booking-" + target, 200, trace);
+      if (Set.of("hold", "release", "checkout").contains(target))
+        rememberCart(
+            a,
+            target.equals("release") ? j.path("id").asText() : result.path("ticket").asText(""),
+            result);
       if (target.equals("checkout") && result.path("status").asText().equals("PENDING"))
         res.setStatus(202);
       return result;
     } catch (ResponseStatusException e) {
       if (e.getStatusCode().value() == 429 || e.getStatusCode().value() == 503)
-        res.setHeader("Retry-After", "3");
+        res.setHeader("Retry-After", e.getStatusCode().value() == 429 ? "60" : "3");
+      if (e.getStatusCode().value() == 429
+          && (path.startsWith("/auth/")
+              || path.startsWith("/security/")
+              || path.equals("/session"))) security.alert("account-throttled");
       if (writeMethod(method))
         db.update(
             "insert into audit(actor,operation,outcome,trace) values(?,?,?,?)",
             actor,
-            method,
+            Set.of("/auth/login", "/auth/signup", "/auth/password", "/session").contains(path)
+                ? method + " " + path
+                : path.startsWith("/security/") ? "security-rejected" : method,
             e.getStatusCode().value(),
             trace);
       throw e;
+    }
+  }
+
+  // Only the latest hold ID is cached. The booking service checks ownership and status.
+  static String cartKey(Actor a) {
+    return "vv:cart:" + a.id();
+  }
+
+  void removeCart(Actor a, String ref) {
+    redis.eval(
+        "if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) else return 0"
+            + " end",
+        List.of(cartKey(a)),
+        List.of(ref));
+  }
+
+  void rememberCart(Actor a, String ref, JsonNode order) {
+    if (ref.isEmpty()) return;
+    try {
+      long ttl = order.path("expires").asLong() - order.path("serverTime").asLong();
+      if (order.path("status").asText().equals("HELD") && ttl > 0)
+        redis.psetex(cartKey(a), Math.min(300000, ttl), ref);
+      else removeCart(a, ref);
+    } catch (redis.clients.jedis.exceptions.JedisException ex) {
+      metrics.counter("vv.cart.write.failed").increment();
+    }
+  }
+
+  Object cart(Actor a) {
+    try {
+      String ref = redis.get(cartKey(a));
+      if (ref != null) {
+        try {
+          var detail =
+              post("booking", "/v/detail", new Command(a, json.createObjectNode().put("id", ref)));
+          if (detail.path("status").asText().equals("HELD")
+              && detail.path("expires").asLong() > detail.path("serverTime").asLong())
+            return of("items", List.of(detail));
+        } catch (ResponseStatusException ex) {
+          if (ex.getStatusCode().value() != 404) throw ex;
+        }
+        removeCart(a, ref);
+      }
+      return of("items", List.of());
+    } catch (redis.clients.jedis.exceptions.JedisException ex) {
+      throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Cart unavailable");
     }
   }
 
