@@ -1,4 +1,4 @@
-import { groundFor } from "./venues/cricket/grounds.js";
+import { profileFor } from "./venues/halls/profiles.js";
 import { StadiumTour } from "./venues/cricket/Tour.jsx";
 import { ConcertTour } from "./venues/stage/Stage.jsx";
 import { SeatExperience } from "./venues/cinema/Experience.jsx";
@@ -23,25 +23,50 @@ import {
 import { allSeats, unavailable, total } from "./data/layout.js";
 import { request, release } from "./booking/client.js";
 
-import { live, api, asShow, subscribe, recommend } from "./booking/live";
+import { AccountDialog } from "./components/AccountDialog";
+import {
+  live,
+  useIdentity,
+  api,
+  asShow,
+  subscribe,
+  recommend,
+} from "./booking/live";
 import { LiveTools } from "./components/LiveTools";
 import { Modal } from "./components/Picker";
 import "./live.css";
 export default function App() {
+  const user = useIdentity();
+  const [hosted, setHosted] = useState(false);
+  useEffect(() => {
+    if (live)
+      api("security/config")
+        .then((r) => setHosted(r.hostedPayment))
+        .catch(() => {});
+  }, []);
+  const [intent, setIntent] = useState("account");
+  const [place, position] = useState(0);
+  const leaving = useRef(false);
   const [stage, setStage] = useState("arena");
   const [show, change] = useState(() => {
-    const query = new URLSearchParams(location.search)
-      .get("stadium")
-      ?.toLowerCase();
+    const q = new URLSearchParams(location.search);
+    const route = ["stadium", "concert", "cinema"].find((k) => q.has(k));
     const city = ["Mumbai", "Delhi", "Ahmedabad"].find(
-      (c) => c.toLowerCase() === query,
+      (c) => c.toLowerCase() === q.get(route)?.toLowerCase(),
     );
-    return city ? defaultShow("cricket", city) : defaultShow("orbit");
+    return defaultShow(
+      city && route === "stadium"
+        ? "cricket"
+        : city && route === "concert"
+          ? "concert"
+          : "orbit",
+      city || "Mumbai",
+    );
   });
   const key = keyOf(show),
     event = getEvent(show.id),
     kind = event.kind;
-  const ground = kind === "cricket" && groundFor(show.city);
+  const ground = profileFor(kind, show.city, show.hall);
   const [snapshot, update] = useState(null),
     [alternatives, suggest] = useState([]);
   const prices = useMemo(
@@ -138,6 +163,12 @@ export default function App() {
     };
   }, [key, dialog, busy]);
   function display(result) {
+    position(0);
+    if (result.status === "CONFIRMED" && result.review === "PENDING") {
+      showDialog("ticket");
+      setOrder({ ...result, received: Date.now() });
+      return;
+    }
     setOrder({ ...result, received: Date.now() });
     if (result.status === "HELD") showDialog("review");
     else if (result.status === "CONFIRMED") {
@@ -152,6 +183,11 @@ export default function App() {
   }
   useEffect(() => {
     if (!live) return;
+    if (sessionStorage.getItem("vv:changed")) {
+      sessionStorage.removeItem("vv:changed");
+      notify("Password changed. Sign in again on each device.");
+      showDialog("account");
+    }
     const saved = sessionStorage.getItem("vv:last");
     if (!saved) return;
     try {
@@ -179,6 +215,8 @@ export default function App() {
     const id = setInterval(async () => {
       try {
         const fresh = await api("bookings/" + order.ticket);
+        if (alive && fresh.paymentUrl && fresh.status === "PENDING")
+          setOrder(fresh);
         if (alive && fresh.status !== order.status) {
           report("");
           display(fresh);
@@ -202,13 +240,16 @@ export default function App() {
     if (keyOf(next) === key || busy) return;
     update(null);
     suggest([]);
-    if (location.search.includes("stadium=") || next.id === "cricket") {
-      const url = new URL(location.href);
-      if (next.id === "cricket" && groundFor(next.city))
-        url.searchParams.set("stadium", next.city);
-      else url.searchParams.delete("stadium");
-      history.replaceState(null, "", url);
-    }
+    const url = new URL(location.href),
+      nextKind = getEvent(next.id).kind;
+    for (const name of ["stadium", "concert", "cinema"])
+      url.searchParams.delete(name);
+    if (profileFor(nextKind, next.city, next.hall))
+      url.searchParams.set(
+        nextKind === "cricket" ? "stadium" : nextKind,
+        next.city,
+      );
+    history.replaceState(null, "", url);
     change(next);
     select([]);
     setReserved([]);
@@ -238,12 +279,35 @@ export default function App() {
     showDialog("");
     report("");
   }
-  async function review() {
+  function signIn(action) {
+    if (busy) return;
+    setIntent(action);
+    showDialog("account");
+  }
+  function resume() {
+    showDialog("");
+    if (intent === "review") review(true);
+    if (intent === "tickets") ticketsAt(1);
+  }
+  async function review(signedIn = false) {
     if (busy || !ids.length) return;
+    if (live && signedIn !== true && user?.role !== "buyer")
+      return signIn("review");
     wait(true);
     report("");
     try {
       await released.current;
+      if (live) {
+        leaving.current = false;
+        while (!leaving.current) {
+          const state = await api("queue", { show: asShow(key) });
+          if (leaving.current) return;
+          position(state.position);
+          if (!state.position) break;
+          await new Promise((resolve) => setTimeout(resolve, 3000));
+        }
+        if (leaving.current) return;
+      }
       const selection = key + ":" + [...ids].sort().join(",");
       if (live && holdRetry.current?.selection !== selection)
         holdRetry.current = { selection, key: crypto.randomUUID() };
@@ -276,6 +340,7 @@ export default function App() {
     } catch (e) {
       notify(e.message);
     } finally {
+      position(0);
       wait(false);
     }
   }
@@ -287,7 +352,7 @@ export default function App() {
         id: order.ticket,
         amount: order.amount,
         currency: "INR",
-        mode,
+        mode: order.hostedPayment ? "stripe" : mode,
         retry: crypto.randomUUID(),
       };
       sessionStorage.setItem(
@@ -333,6 +398,7 @@ export default function App() {
     }
   }
   function onTickets() {
+    if (live && user?.role !== "buyer") return signIn("tickets");
     return ticketsAt(1);
   }
   async function ticketsAt(page) {
@@ -375,7 +441,35 @@ export default function App() {
   };
   return (
     <>
-      <ShowHeader {...{ show, switchShow, onTickets }} />
+      <ShowHeader
+        {...{ show, switchShow, onTickets }}
+        onAccount={live ? () => signIn("account") : undefined}
+        accountTitle={
+          !user || user.role === "guest"
+            ? "Sign in"
+            : user.role === "buyer"
+              ? "My account"
+              : "Staff account"
+        }
+      />
+      {live && dialog === "account" && (
+        <AccountDialog
+          intent={intent}
+          close={close}
+          resume={resume}
+          restore={(held) => {
+            attempt.current = null;
+            chooseMode("success");
+            sessionStorage.setItem(
+              "vv:last",
+              JSON.stringify({ ticket: held.ticket }),
+            );
+            change(fromKey(held.key));
+            select(held.seats);
+            display(held);
+          }}
+        />
+      )}
       {live && (
         <LiveTools
           showKey={key}
@@ -407,6 +501,11 @@ export default function App() {
       {ground ? (
         <main key={key} className="wrap cContent vvPage">
           <StadiumTour
+            key={key + (kind === "concert" ? stage : "")}
+            stage={stage}
+            setStage={setStage}
+            title={event.title}
+            studio={() => showDialog("stage")}
             ground={ground}
             layout={layout}
             blocked={blocked}
@@ -447,9 +546,9 @@ export default function App() {
         </main>
       )}
       <footer className="wrap">
-        <span>VenueVerse · Demo bookings</span>
+        <span>VenueVerse · {hosted ? "Stripe Checkout" : "Demo bookings"}</span>
         {live ? (
-          <span>2.2 · Test payments</span>
+          <span>2.6 · Test payments</span>
         ) : (
           <a href="/venueverse-source.zip" download>
             <Code2 size={16} />
@@ -497,6 +596,36 @@ export default function App() {
           close={close}
         />
       )}
+      {place > 0 && (
+        <Modal
+          title="Waiting room"
+          close={() => {
+            leaving.current = true;
+            position(0);
+            api("queue", { show: asShow(key), leave: true }).catch(() => {});
+          }}
+        >
+          <div className="vvform">
+            <p role="status">Your place in line · {place}</p>
+            <p>
+              We’ll check every three seconds. Seats are reserved only when the
+              hold starts.
+            </p>
+            <button
+              className="outline"
+              onClick={() => {
+                leaving.current = true;
+                position(0);
+                api("queue", { show: asShow(key), leave: true }).catch(
+                  () => {},
+                );
+              }}
+            >
+              Leave queue
+            </button>
+          </div>
+        </Modal>
+      )}
       {dialog === "review" && <Review {...modalProps} confirm={confirm} />}
       {(dialog === "success" || dialog === "ticket") && (
         <TicketDialog
@@ -522,9 +651,21 @@ export default function App() {
         >
           <div className="vvform">
             <p>
-              {order.seats.join(", ")} · {money(order.amount / 100)} · Test
-              payment
+              {order.seats.join(", ")} · {money(order.amount / 100)} ·{" "}
+              {order.hostedPayment ? "Stripe Checkout" : "Test payment"}
             </p>
+            {order.paymentUrl && order.status === "PENDING" && (
+              <button
+                className="primary"
+                onClick={() => {
+                  const target = new URL(order.paymentUrl);
+                  if (target.origin === "https://checkout.stripe.com")
+                    location.assign(target.href);
+                }}
+              >
+                Continue to Stripe
+              </button>
+            )}
             <p>
               {order.status === "PENDING"
                 ? "We’re waiting for confirmation. You can check My tickets at any time."
