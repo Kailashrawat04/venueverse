@@ -12,7 +12,7 @@ snapshot() (
   name="vv-$(date -u +%Y%m%dT%H%M%SZ)-$$.dump"
   tmp="$dir/.$name.partial"
   trap 'rm -f "$tmp"' EXIT
-  pg_dump -Fc --exclude-table-data=gateway.sessions --file="$tmp" "$PGDATABASE"
+  pg_dump -Fc --exclude-table=gateway.sessions --file="$tmp" "$PGDATABASE"
   pg_restore --list "$tmp" >/dev/null
   mv "$tmp" "$dir/$name"
   touch "$dir/.last-success"
