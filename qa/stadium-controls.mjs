@@ -3,7 +3,9 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 
-const url = pathToFileURL(resolve("dist/tour/VenueVerse-Stadiums.html")).href;
+const url =
+  pathToFileURL(resolve("dist/tour/VenueVerse-Tour.html")).href +
+  "?stadium=Mumbai";
 const browser = await chromium.launch({
   args: ["--enable-unsafe-swiftshader", "--disable-dev-shm-usage"],
 });
